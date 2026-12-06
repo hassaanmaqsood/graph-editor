@@ -1,0 +1,74 @@
+name: CI - ESM Module & Demo Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  verify-esm-and-demos:
+    name: Build, Test, ESM & Demo Check (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        node-version: [20, 22]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Verify build artifacts are up to date
+        run: npm run build:check
+
+      - name: Verify native ESM imports (src and dist)
+        run: |
+          node -e "
+            import('./src/index.js').then(async (src) => {
+              const dist = await import('./dist/graph-editor.esm.js');
+              if (typeof src.GraphEditor !== 'function') throw new Error('Missing src GraphEditor export');
+              if (typeof dist.GraphEditor !== 'function') throw new Error('Missing dist GraphEditor export');
+              if (typeof dist.default !== 'function') throw new Error('Missing default ESM export');
+              console.log('ESM exports verified:', Object.keys(dist));
+            });
+          "
+
+      - name: Run automated test suite
+        run: npm test
+
+      - name: Verify demos & ESM assets over HTTP
+        run: |
+          python3 -m http.server 8000 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+          sleep 1
+
+          for path in \
+            "demos/esm-demo.html" \
+            "demos/demo-unified.html" \
+            "demos/keyboard-zoom-demo.html" \
+            "demos/stylesheet-methods-demo.html" \
+            "src/index.js" \
+            "dist/graph-editor.esm.js" \
+            "graph-editor-unified.js" \
+            "themes/cyberpunk.css" \
+            "themes/minimal-light.css" \
+            "themes/neon.css" \
+            "themes/blueprint.css"; do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8000/$path")
+            echo "$path -> HTTP $STATUS"
+            if [ "$STATUS" != "200" ]; then
+              echo "Failed to fetch $path (HTTP $STATUS)"
+              exit 1
+            fi
+          done
+
+      - name: Verify npm package tarball contents
+        run: npm pack --dry-run

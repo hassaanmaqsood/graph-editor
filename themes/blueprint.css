@@ -1,0 +1,28 @@
+/* Blueprint Theme for Graph Editor */
+
+:host {
+  --background-color: #0b2545;
+  --grid-color: rgba(133, 193, 255, 0.22);
+  --node-bg: #13315c;
+  --node-border: #8da9c4;
+  --node-border-color: #8da9c4;
+  --node-header-bg: rgba(141, 169, 196, 0.16);
+  --node-text: #eef4ed;
+  --edge-color: #7cc6fe;
+  --edge-hover-color: #ffd166;
+  --port-color: #7cc6fe;
+  --selected-color: #ffd166;
+  --edge-width: 2;
+  --node-border-radius: 4px;
+  --node-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.node {
+  border-style: dashed;
+}
+
+.node-header .title {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}

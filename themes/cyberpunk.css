@@ -30,7 +30,7 @@
 
 /* Custom node styling */
 .node {
-  position: relative;
+  overflow: visible;
 }
 
 .node::before {

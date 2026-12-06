@@ -1,0 +1,1914 @@
+/**
+ * @fileoverview Graph Editor Web Component (generated from src/)
+ * A lightweight, customizable node-based graph editor with zero dependencies.
+ * @version 1.0.0
+ * @license MIT
+ */
+
+/**
+ * Default shadow DOM stylesheet for GraphEditor.
+ * Supports dynamic theming via :host([data-theme="light"]) and layouts via :host([data-layout="modern"]).
+ * @returns {string}
+ */
+function getEditorStyles() {
+  return `
+      * {
+        box-sizing: border-box;
+      }
+
+      :host {
+        display: block;
+        width: 100%;
+        height: 100%;
+        position: relative;
+        overflow: hidden;
+        outline: none;
+
+        /* Color scheme (dark default) */
+        --background-color: #222;
+        --grid-color: #333;
+        --node-bg: #111;
+        --node-border: #333;
+        --node-text: #f5f6f8;
+        --node-header-bg: rgba(255, 255, 255, 0.05);
+        --edge-color: #474bff;
+        --edge-width: 2;
+        --edge-hover-color: #66ff66;
+        --selected-color: #ff6b6b;
+        --selected-width: 3;
+        --port-color: #474bff;
+        --port-size: 1rem;
+        --port-hover-scale: 1.2;
+
+        /* Node styling */
+        --node-border-radius: 15px;
+        --node-border-width: 2px;
+        --node-padding: 1rem 0.5rem;
+        --node-gap: 1rem;
+        --node-min-width: 200px;
+        --node-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+
+        /* Typography */
+        --node-title-size: 1rem;
+        --node-title-weight: 500;
+        --node-title-max-width: 15ch;
+
+        /* Port styling */
+        --port-border-radius: 50%;
+        --port-shadow: 0 0 8px currentColor;
+        --input-port-offset: -50%;
+        --output-port-offset: 50%;
+
+        /* Edge styling */
+        --edge-temporary-color: #666;
+        --edge-temporary-dash: 5, 5;
+
+        /* Transition timing */
+        --transition-duration: 0.0s;
+        --transition-timing: ease;
+      }
+
+      :host([data-theme="light"]) {
+        --background-color: #f8f9fa;
+        --grid-color: #e0e0e0;
+        --node-bg: #ffffff;
+        --node-border: #d0d7de;
+        --node-text: #1f2328;
+        --node-header-bg: rgba(0, 0, 0, 0.04);
+        --node-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+      }
+
+      .graph-editor {
+        width: 100%;
+        height: 100%;
+        background-color: var(--background-color);
+        position: relative;
+        border-radius: 0.75rem;
+        overflow: hidden;
+      }
+
+      .canvas-container {
+        width: 100%;
+        height: 100%;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .grid-canvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      .canvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+        min-width: 100%;
+        min-height: 100%;
+        cursor: grab;
+        touch-action: none;
+        z-index: 1;
+      }
+
+      .canvas.dragging {
+        cursor: grabbing;
+      }
+
+      .edges-layer {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        overflow: visible;
+        transform-origin: 0 0;
+      }
+
+      .edges-layer path {
+        pointer-events: stroke;
+        stroke-width: var(--edge-width);
+      }
+
+      .nodes-layer {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        transform-origin: 0 0;
+      }
+
+      /* Node Styles - Engineering Three-Column Layout */
+      .node {
+        position: absolute;
+        display: flex;
+        flex-direction: column;
+        min-width: var(--node-min-width);
+        user-select: none;
+        pointer-events: all;
+        filter: drop-shadow(var(--node-shadow));
+        background-color: var(--node-bg);
+        border: var(--node-border-width) solid var(--node-border-color, var(--node-border, transparent));
+        border-radius: var(--node-border-radius);
+        transition: all var(--transition-duration) var(--transition-timing);
+        overflow: hidden;
+      }
+
+      .node.selected {
+        box-shadow: 0 0 0 2px var(--selected-color);
+      }
+
+      /* Node Header (Title Bar) */
+      .node-header {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        padding: 0.5rem 0.75rem;
+        background: var(--node-header-bg, rgba(255, 255, 255, 0.05));
+        border-bottom: 1px solid var(--node-border-color, var(--node-border, rgba(255, 255, 255, 0.1)));
+        border-radius: var(--node-border-radius) var(--node-border-radius) 0 0;
+        cursor: move;
+      }
+
+      .node-header:active {
+        cursor: grabbing;
+      }
+
+      .node-header .title {
+        flex: 1;
+        font-weight: var(--node-title-weight);
+        font-size: var(--node-title-size);
+        color: var(--node-text);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        text-align: center;
+      }
+
+      /* Node Body - Three Column Layout */
+      .node-body {
+        display: flex;
+        flex-direction: row;
+        gap: 0.25rem;
+        padding: 0.25rem;
+        min-height: 2.5rem;
+        align-items: stretch;
+      }
+
+      /* Port Columns */
+      .ports-column {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-around;
+        gap: var(--port-spacing, 0.75rem);
+        min-width: fit-content;
+      }
+
+      .ports-column.inputs {
+        padding-left: 0;
+        align-items: flex-start;
+      }
+
+      .ports-column.outputs {
+        padding-right: 0;
+        align-items: flex-end;
+      }
+
+      /* Port Row - Socket + Label */
+      .port-row {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        position: relative;
+      }
+
+      .inputs .port-row {
+        flex-direction: row;
+      }
+
+      .outputs .port-row {
+        flex-direction: row-reverse;
+      }
+
+      /* Port Labels */
+      .port-label {
+        text-transform: capitalize;
+        font-size: var(--port-label-size, 0.8rem);
+        color: var(--port-label-color, var(--node-text));
+        white-space: nowrap;
+        user-select: none;
+        opacity: 0.9;
+        transition: opacity var(--transition-duration);
+      }
+
+      .port-row:hover .port-label {
+        opacity: 1;
+      }
+
+      .inputs .port-label {
+        text-align: left;
+      }
+
+      .outputs .port-label {
+        text-align: right;
+      }
+
+      /* Port Sockets */
+      .port {
+        width: var(--port-size);
+        height: var(--port-size);
+        border-radius: var(--port-border-radius);
+        background: var(--port-color);
+        cursor: crosshair;
+        flex-shrink: 0;
+        transition: all var(--transition-duration) var(--transition-timing);
+        position: relative;
+        z-index: 10;
+      }
+
+      .port:hover {
+        transform: scale(var(--port-hover-scale));
+      }
+
+      .port.connecting {
+        background: var(--port-color);
+      }
+
+      .port.hover {
+        background-color: var(--edge-hover-color);
+        transform: scale(var(--port-hover-scale));
+      }
+
+      /* Display Column (Middle) */
+      .display-column {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-width: 100px;
+        overflow: hidden;
+        align-self: stretch;
+      }
+
+      .display {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        color: var(--node-text);
+      }
+
+      .display:empty {
+        min-height: 0;
+      }
+
+      /* Modern Layout Styles (aligned with .node-header / .node-body / .ports-column DOM) */
+      :host([data-layout="modern"]) .node {
+        min-width: 190px;
+        overflow: visible;
+      }
+
+      :host([data-layout="modern"]) .node-header {
+        background: rgba(0, 0, 0, 0.25);
+        padding: 0.65rem 1rem;
+      }
+
+      :host([data-layout="modern"]) .node-header .title {
+        font-weight: 600;
+        letter-spacing: 0.02em;
+      }
+
+      :host([data-layout="modern"]) .node-body {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        grid-template-rows: auto auto;
+        padding: 0.5rem 0;
+        gap: 0.5rem;
+      }
+
+      :host([data-layout="modern"]) .display-column {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        padding: 0 0.75rem;
+        min-width: 0;
+      }
+
+      :host([data-layout="modern"]) .ports-column.inputs {
+        grid-column: 1;
+        grid-row: 2;
+      }
+
+      :host([data-layout="modern"]) .ports-column.outputs {
+        grid-column: 3;
+        grid-row: 2;
+      }
+
+      :host([data-layout="modern"]) .port {
+        width: 12px;
+        height: 12px;
+        border: 2px solid var(--node-bg);
+      }
+
+      :host([data-layout="modern"]) .port.input {
+        transform: translateX(-50%);
+      }
+
+      :host([data-layout="modern"]) .port.output {
+        transform: translateX(50%);
+      }
+
+      :host([data-layout="modern"]) .port.input:hover,
+      :host([data-layout="modern"]) .port.input.hover {
+        transform: translateX(-50%) scale(1.3);
+      }
+
+      :host([data-layout="modern"]) .port.output:hover,
+      :host([data-layout="modern"]) .port.output.hover {
+        transform: translateX(50%) scale(1.3);
+      }
+
+      /* Edge styles */
+      .edge {
+        fill: none;
+        stroke: var(--edge-color);
+        stroke-width: var(--edge-width);
+        cursor: pointer;
+      }
+
+      .edge.temporary {
+        stroke: var(--edge-temporary-color);
+        stroke-dasharray: var(--edge-temporary-dash);
+        pointer-events: none;
+      }
+
+      .edge.selected {
+        stroke: var(--selected-color);
+        stroke-width: var(--selected-width);
+      }
+
+      ::slotted([slot="toolbar"]) {
+        position: absolute;
+        top: 1rem;
+        left: 1rem;
+        z-index: 1000;
+      }
+
+      ::slotted([slot="library"]) {
+        position: absolute;
+        right: 0;
+        top: 0;
+        height: 100%;
+        z-index: 999;
+      }
+    `;
+}
+
+const BLOCKED_TAGS = new Set([
+  'SCRIPT',
+  'IFRAME',
+  'OBJECT',
+  'EMBED',
+  'APPLET',
+  'LINK',
+  'STYLE',
+  'META',
+  'BASE',
+  'FORM'
+]);
+
+const URL_ATTRS = new Set(['href', 'src', 'xlink:href', 'action', 'formaction', 'poster']);
+
+function isUnsafeUrl(value) {
+  const normalized = String(value).replace(/[\u0000-\u001F\s]+/g, '').toLowerCase();
+  return (
+    normalized.startsWith('javascript:') ||
+    normalized.startsWith('vbscript:') ||
+    normalized.startsWith('data:text/html')
+  );
+}
+
+/**
+ * Sanitize untrusted HTML content before injecting into a node's display container.
+ * Uses native DOM <template> parsing in browsers and falls back to regex stripping in non-DOM environments.
+ * @param {string} html
+ * @returns {string}
+ */
+function sanitizeHTML(html) {
+  if (html == null) return '';
+  const input = String(html);
+  if (!input) return '';
+
+  if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+    const template = document.createElement('template');
+    if (template && template.content) {
+      template.innerHTML = input;
+      sanitizeNodeTree(template.content);
+      return template.innerHTML;
+    }
+  }
+
+  // Fallback for non-DOM environments
+  return input
+    .replace(/<(script|iframe|object|embed|applet|style|link|meta|base|form)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(/<(script|iframe|object|embed|applet|style|link|meta|base|form)\b[^>]*\/?>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(href|src|action|formaction)\s*=\s*(["'])\s*(?:javascript|vbscript|data:text\/html):[^"']*\2/gi, '');
+}
+
+function sanitizeNodeTree(root) {
+  const children = Array.from(root.childNodes || []);
+  for (const child of children) {
+    if (child.nodeType === 1) {
+      const tagName = (child.tagName || '').toUpperCase();
+      if (BLOCKED_TAGS.has(tagName)) {
+        child.remove();
+        continue;
+      }
+
+      const attrs = Array.from(child.attributes || []);
+      for (const attr of attrs) {
+        const name = attr.name.toLowerCase();
+        if (name.startsWith('on') || name === 'srcdoc') {
+          child.removeAttribute(attr.name);
+        } else if (URL_ATTRS.has(name) && isUnsafeUrl(attr.value)) {
+          child.removeAttribute(attr.name);
+        }
+      }
+
+      sanitizeNodeTree(child);
+    }
+  }
+}
+
+const BaseHTMLElement = typeof HTMLElement !== 'undefined' ? HTMLElement : class {};
+
+/**
+ * GraphEditor Web Component
+ * A lightweight, customizable node-based graph editor with zero dependencies.
+ *
+ * @class GraphEditor
+ * @extends HTMLElement
+ */
+class GraphEditor extends BaseHTMLElement {
+  constructor() {
+    super();
+    if (typeof this.attachShadow === 'function') {
+      this.attachShadow({ mode: 'open' });
+    }
+
+    // Graph state
+    /** @type {Map<string, {element: HTMLElement, data: Object}>} */
+    this.nodes = new Map();
+
+    /** @type {Map<string, {sourceNode: string, targetNode: string, sourcePort: string, targetPort: string, element: SVGPathElement}>} */
+    this.edges = new Map();
+
+    /** @type {Map<string, Set<string>>} Adjacency index: nodeId -> Set<edgeId> */
+    this._nodeEdges = new Map();
+
+    /** @type {HTMLElement|SVGPathElement|null} */
+    this.selectedElement = null;
+
+    /** @type {Object|null} */
+    this.currentEdge = null;
+
+    /** @type {{x: number, y: number}} */
+    this.canvasOffset = { x: 0, y: 0 };
+
+    /** @type {number} */
+    this.scale = 1;
+
+    /** @type {number} */
+    this.nodeIdCounter = 0;
+
+    // Interaction state (component-level, zero per-node document listeners)
+    this._panState = null;
+    this._dragState = null;
+    this._initialized = false;
+    this._resizeObserver = null;
+
+    // Bound document/host handlers for clean teardown in disconnectedCallback
+    this._onDocumentPointerMove = this._handleDocumentPointerMove.bind(this);
+    this._onDocumentPointerUp = this._handleDocumentPointerUp.bind(this);
+    this._onKeyDown = this._handleKeyDown.bind(this);
+
+    // Configuration
+    /** @type {Object} */
+    this.config = {
+      snapRadius: 30,
+      gridSize: 20,
+      showGrid: true,
+      edgeStyle: 'bezier', // 'bezier' | 'straight' | 'step'
+      theme: 'dark', // 'dark' | 'light'
+      zoomSpeed: 0.1,
+      minZoom: 0.1,
+      maxZoom: 3,
+      zoomToMouse: true,
+      enableKeyboardShortcuts: true,
+      nodeLayout: 'classic', // 'classic' | 'modern'
+      validatePortTypes: false,
+      allowUnsafeHTML: false
+    };
+  }
+
+  connectedCallback() {
+    if (typeof this.hasAttribute === 'function' && !this.hasAttribute('tabindex')) {
+      this.setAttribute('tabindex', '0');
+    }
+
+    if (!this._initialized) {
+      this.render();
+      this.applyCustomStylesheet();
+      this._initialized = true;
+    }
+
+    this._syncHostAttributes();
+    this._attachGlobalListeners();
+    this._setupResizeObserver();
+
+    if (this.config.showGrid) {
+      this.drawGrid();
+    }
+
+    this.dispatchEvent(new CustomEvent('editor-ready', { detail: this }));
+  }
+
+  disconnectedCallback() {
+    this._detachGlobalListeners();
+    if (this._resizeObserver) {
+      this._resizeObserver.disconnect();
+      this._resizeObserver = null;
+    }
+    this._panState = null;
+    this._dragState = null;
+    if (this.currentEdge) {
+      this.currentEdge.element?.remove();
+      this.currentEdge = null;
+    }
+  }
+
+  _syncHostAttributes() {
+    if (typeof this.setAttribute === 'function') {
+      this.setAttribute('data-theme', this.config.theme || 'dark');
+      this.setAttribute('data-layout', this.config.nodeLayout || 'classic');
+    }
+  }
+
+  _attachGlobalListeners() {
+    if (typeof document !== 'undefined') {
+      document.addEventListener('pointermove', this._onDocumentPointerMove);
+      document.addEventListener('pointerup', this._onDocumentPointerUp);
+    }
+    if (typeof this.addEventListener === 'function') {
+      this.addEventListener('keydown', this._onKeyDown);
+    }
+  }
+
+  _detachGlobalListeners() {
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('pointermove', this._onDocumentPointerMove);
+      document.removeEventListener('pointerup', this._onDocumentPointerUp);
+    }
+    if (typeof this.removeEventListener === 'function') {
+      this.removeEventListener('keydown', this._onKeyDown);
+    }
+  }
+
+  _setupResizeObserver() {
+    if (typeof ResizeObserver === 'undefined' || !this.gridCanvas) return;
+    if (this._resizeObserver) {
+      this._resizeObserver.disconnect();
+    }
+    this._resizeObserver = new ResizeObserver(() => {
+      if (this.config.showGrid) {
+        this.drawGrid();
+      }
+    });
+    this._resizeObserver.observe(this);
+  }
+
+  /**
+   * Apply custom stylesheets from light DOM slots
+   * @private
+   */
+  applyCustomStylesheet() {
+    const styleSlot = this.querySelector('style[slot="stylesheet"]');
+    if (styleSlot) {
+      const styleElement = document.createElement('style');
+      styleElement.textContent = styleSlot.textContent;
+      this.shadowRoot.appendChild(styleElement);
+    }
+
+    const linkSlot = this.querySelector('link[slot="stylesheet"]');
+    if (linkSlot) {
+      const href = linkSlot.getAttribute('href');
+      if (href) {
+        const linkElement = document.createElement('link');
+        linkElement.rel = 'stylesheet';
+        linkElement.href = href;
+        this.shadowRoot.appendChild(linkElement);
+      }
+    }
+  }
+
+  render() {
+    this.shadowRoot.innerHTML = `
+      <style>${this.getStyles()}</style>
+      <div class="graph-editor">
+        <div class="canvas-container">
+          <canvas class="grid-canvas"></canvas>
+          <div class="canvas" part="canvas">
+            <svg class="edges-layer" part="edges-layer"></svg>
+            <div class="nodes-layer" part="nodes-layer"></div>
+          </div>
+        </div>
+        <slot name="toolbar"></slot>
+        <slot name="library"></slot>
+      </div>
+    `;
+
+    this.canvas = this.shadowRoot.querySelector('.canvas');
+    this.nodesLayer = this.shadowRoot.querySelector('.nodes-layer');
+    this.edgesLayer = this.shadowRoot.querySelector('.edges-layer');
+    this.gridCanvas = this.shadowRoot.querySelector('.grid-canvas');
+
+    this.setupEventListeners();
+  }
+
+  getStyles() {
+    return getEditorStyles();
+  }
+
+  drawGrid() {
+    if (!this.gridCanvas) return;
+    const ctx = this.gridCanvas.getContext('2d');
+    if (!ctx) return;
+
+    const rect = this.gridCanvas.getBoundingClientRect();
+    const width = rect.width;
+    const height = rect.height;
+    if (width <= 0 || height <= 0) return;
+
+    const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+    const targetWidth = Math.round(width * dpr);
+    const targetHeight = Math.round(height * dpr);
+
+    if (this.gridCanvas.width !== targetWidth || this.gridCanvas.height !== targetHeight) {
+      this.gridCanvas.width = targetWidth;
+      this.gridCanvas.height = targetHeight;
+    }
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+
+    const gridColor =
+      (typeof getComputedStyle === 'function'
+        ? getComputedStyle(this).getPropertyValue('--grid-color').trim()
+        : '') || (this.config.theme === 'light' ? '#e0e0e0' : '#333');
+
+    ctx.strokeStyle = gridColor;
+    ctx.lineWidth = 1;
+
+    const scaledGridSize = Math.max(4, this.config.gridSize * this.scale);
+    const offsetX = ((this.canvasOffset.x % scaledGridSize) + scaledGridSize) % scaledGridSize;
+    const offsetY = ((this.canvasOffset.y % scaledGridSize) + scaledGridSize) % scaledGridSize;
+
+    // Batch all grid lines into a single draw call
+    ctx.beginPath();
+    for (let x = offsetX; x < width; x += scaledGridSize) {
+      const px = Math.round(x) + 0.5;
+      ctx.moveTo(px, 0);
+      ctx.lineTo(px, height);
+    }
+    for (let y = offsetY; y < height; y += scaledGridSize) {
+      const py = Math.round(y) + 0.5;
+      ctx.moveTo(0, py);
+      ctx.lineTo(width, py);
+    }
+    ctx.stroke();
+  }
+
+  setupEventListeners() {
+    if (!this.canvas) return;
+
+    this.canvas.addEventListener('pointerdown', (e) => {
+      // Focus editor for focus-scoped keyboard shortcuts unless interacting with an input
+      const tag = e.target?.tagName;
+      if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT' && !e.target?.isContentEditable) {
+        if (typeof this.focus === 'function') {
+          this.focus({ preventScroll: true });
+        }
+      }
+
+      // Only start panning if clicking on empty canvas
+      if (e.target === this.canvas || e.target === this.nodesLayer) {
+        this._panState = {
+          startX: e.clientX - this.canvasOffset.x,
+          startY: e.clientY - this.canvasOffset.y
+        };
+        this.canvas.classList.add('dragging');
+        this.clearSelection();
+      }
+    });
+
+    const canvasContainer = this.shadowRoot.querySelector('.canvas-container');
+    if (canvasContainer) {
+      canvasContainer.addEventListener(
+        'wheel',
+        (e) => {
+          e.preventDefault();
+
+          const delta = e.deltaY > 0 ? -this.config.zoomSpeed : this.config.zoomSpeed;
+          const newScale = this.scale * (1 + delta);
+
+          if (this.config.zoomToMouse) {
+            this.zoomToPoint(newScale, e.clientX, e.clientY);
+          } else {
+            this.setZoom(newScale);
+          }
+        },
+        { passive: false }
+      );
+    }
+  }
+
+  _handleDocumentPointerMove(e) {
+    // 1. Active node drag
+    if (this._dragState) {
+      const dx = (e.clientX - this._dragState.startX) / this.scale;
+      const dy = (e.clientY - this._dragState.startY) / this.scale;
+
+      for (const item of this._dragState.items) {
+        item.node.style.left = `${item.startX + dx}px`;
+        item.node.style.top = `${item.startY + dy}px`;
+        this.updateConnectedEdges(item.node);
+      }
+      return;
+    }
+
+    // 2. Active canvas pan
+    if (this._panState) {
+      this.canvasOffset.x = e.clientX - this._panState.startX;
+      this.canvasOffset.y = e.clientY - this._panState.startY;
+      this.updateCanvasPosition();
+      if (this.config.showGrid) {
+        this.drawGrid();
+      }
+      return;
+    }
+
+    // 3. Active edge creation
+    if (this.currentEdge) {
+      this.updateTemporaryEdge(e);
+    }
+  }
+
+  _handleDocumentPointerUp(e) {
+    if (this._dragState) {
+      const primaryNode = this._dragState.primaryNode;
+      this._dragState = null;
+
+      this.dispatchEvent(
+        new CustomEvent('node-moved', {
+          detail: {
+            nodeId: primaryNode.dataset.nodeId,
+            position: this.getNodePosition(primaryNode)
+          }
+        })
+      );
+    }
+
+    if (this._panState) {
+      this._panState = null;
+      this.canvas?.classList.remove('dragging');
+    }
+
+    if (this.currentEdge) {
+      this.finalizeEdge(e);
+    }
+  }
+
+  _handleKeyDown(e) {
+    if (!this.config.enableKeyboardShortcuts) return;
+
+    // Ignore when typing in any input/textarea/contenteditable in light or shadow DOM
+    const activeElement = typeof document !== 'undefined' ? document.activeElement : null;
+    const shadowActiveElement = this.shadowRoot?.activeElement;
+
+    const isEditable = (el) =>
+      Boolean(
+        el &&
+          (el.tagName === 'INPUT' ||
+            el.tagName === 'TEXTAREA' ||
+            el.tagName === 'SELECT' ||
+            el.isContentEditable)
+      );
+
+    if (isEditable(activeElement) || isEditable(shadowActiveElement)) {
+      return;
+    }
+
+    const focusedInput = this.shadowRoot?.querySelector(
+      'input:focus, textarea:focus, select:focus, [contenteditable="true"]:focus'
+    );
+    if (focusedInput) return;
+
+    const hasNodeSelection =
+      this.selectedElement && this.selectedElement.classList.contains('node');
+    const hasMultipleSelection =
+      (this.shadowRoot?.querySelectorAll('.node.selected').length || 0) > 1;
+
+    const panSpeed = e.shiftKey ? 50 : 20;
+    const nodeMoveStep = e.shiftKey ? 25 : 10;
+
+    switch (e.key) {
+      case 'Delete':
+      case 'Backspace':
+        if (this.selectedElement || hasMultipleSelection) {
+          e.preventDefault();
+          this.deleteSelected();
+        }
+        break;
+
+      case 'ArrowUp':
+        e.preventDefault();
+        if (hasNodeSelection && !e.ctrlKey && !e.metaKey) {
+          this.moveSelectedNodes(0, -nodeMoveStep);
+        } else {
+          this.canvasOffset.y += panSpeed;
+          this.updateCanvasPosition();
+          if (this.config.showGrid) this.drawGrid();
+        }
+        break;
+
+      case 'ArrowDown':
+        e.preventDefault();
+        if (hasNodeSelection && !e.ctrlKey && !e.metaKey) {
+          this.moveSelectedNodes(0, nodeMoveStep);
+        } else {
+          this.canvasOffset.y -= panSpeed;
+          this.updateCanvasPosition();
+          if (this.config.showGrid) this.drawGrid();
+        }
+        break;
+
+      case 'ArrowLeft':
+        e.preventDefault();
+        if (hasNodeSelection && !e.ctrlKey && !e.metaKey) {
+          this.moveSelectedNodes(-nodeMoveStep, 0);
+        } else {
+          this.canvasOffset.x += panSpeed;
+          this.updateCanvasPosition();
+          if (this.config.showGrid) this.drawGrid();
+        }
+        break;
+
+      case 'ArrowRight':
+        e.preventDefault();
+        if (hasNodeSelection && !e.ctrlKey && !e.metaKey) {
+          this.moveSelectedNodes(nodeMoveStep, 0);
+        } else {
+          this.canvasOffset.x -= panSpeed;
+          this.updateCanvasPosition();
+          if (this.config.showGrid) this.drawGrid();
+        }
+        break;
+
+      case 'Tab':
+        e.preventDefault();
+        if (e.shiftKey) {
+          this.selectPreviousNode();
+        } else {
+          this.selectNextNode();
+        }
+        break;
+
+      case '+':
+      case '=':
+        e.preventDefault();
+        this.setZoom(this.scale * 1.1);
+        break;
+
+      case '-':
+      case '_':
+        e.preventDefault();
+        this.setZoom(this.scale * 0.9);
+        break;
+
+      case '0':
+        e.preventDefault();
+        this.setZoom(1);
+        break;
+
+      case 'f':
+      case 'F':
+        if (!e.ctrlKey && !e.metaKey) {
+          e.preventDefault();
+          this.fitToView();
+        }
+        break;
+
+      case 'Escape':
+        e.preventDefault();
+        this.clearSelection();
+        break;
+
+      case 'a':
+      case 'A':
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          this.selectAllNodes();
+        }
+        break;
+    }
+  }
+
+  moveSelectedNodes(dx, dy) {
+    const selectedNodes = this.shadowRoot.querySelectorAll('.node.selected');
+    selectedNodes.forEach((node) => {
+      const currentX = parseFloat(node.style.left) || 0;
+      const currentY = parseFloat(node.style.top) || 0;
+      node.style.left = `${currentX + dx}px`;
+      node.style.top = `${currentY + dy}px`;
+      this.updateConnectedEdges(node);
+    });
+  }
+
+  selectAllNodes() {
+    this.clearSelection();
+    this.nodes.forEach((nodeObj) => {
+      nodeObj.element.classList.add('selected');
+    });
+    this.selectedElement = this.shadowRoot.querySelector('.node.selected');
+    this.dispatchEvent(
+      new CustomEvent('selection-changed', {
+        detail: { selected: 'multiple', count: this.nodes.size }
+      })
+    );
+  }
+
+  selectNextNode() {
+    const nodesArray = Array.from(this.nodes.values()).map((n) => n.element);
+    if (nodesArray.length === 0) return;
+
+    let currentIndex = -1;
+    if (this.selectedElement && this.selectedElement.classList.contains('node')) {
+      currentIndex = nodesArray.indexOf(this.selectedElement);
+    }
+
+    const nextIndex = (currentIndex + 1) % nodesArray.length;
+    const nextNode = nodesArray[nextIndex];
+
+    this.clearSelection();
+    this.selectNode(nextNode);
+    this.scrollNodeIntoView(nextNode);
+  }
+
+  selectPreviousNode() {
+    const nodesArray = Array.from(this.nodes.values()).map((n) => n.element);
+    if (nodesArray.length === 0) return;
+
+    let currentIndex = -1;
+    if (this.selectedElement && this.selectedElement.classList.contains('node')) {
+      currentIndex = nodesArray.indexOf(this.selectedElement);
+    }
+
+    const prevIndex = currentIndex <= 0 ? nodesArray.length - 1 : currentIndex - 1;
+    const prevNode = nodesArray[prevIndex];
+
+    this.clearSelection();
+    this.selectNode(prevNode);
+    this.scrollNodeIntoView(prevNode);
+  }
+
+  scrollNodeIntoView(node) {
+    const nodeRect = node.getBoundingClientRect();
+    const editorRect = this.getBoundingClientRect();
+
+    const nodeCenterX = nodeRect.left + nodeRect.width / 2;
+    const nodeCenterY = nodeRect.top + nodeRect.height / 2;
+
+    const margin = 50;
+    if (
+      nodeCenterX < editorRect.left + margin ||
+      nodeCenterX > editorRect.right - margin ||
+      nodeCenterY < editorRect.top + margin ||
+      nodeCenterY > editorRect.bottom - margin
+    ) {
+      const pos = this.getNodePosition(node);
+      this.canvasOffset.x =
+        editorRect.width / 2 - (pos.x + nodeRect.width / (2 * this.scale)) * this.scale;
+      this.canvasOffset.y =
+        editorRect.height / 2 - (pos.y + nodeRect.height / (2 * this.scale)) * this.scale;
+      this.updateCanvasPosition();
+      if (this.config.showGrid) this.drawGrid();
+    }
+  }
+
+  updateCanvasPosition() {
+    const transform = `translate(${this.canvasOffset.x}px, ${this.canvasOffset.y}px) scale(${this.scale})`;
+    if (this.nodesLayer) this.nodesLayer.style.transform = transform;
+    if (this.edgesLayer) this.edgesLayer.style.transform = transform;
+  }
+
+  setZoom(newScale) {
+    this.scale = Math.max(this.config.minZoom, Math.min(this.config.maxZoom, newScale));
+    this.updateCanvasPosition();
+    if (this.config.showGrid) {
+      this.drawGrid();
+    }
+    this.dispatchEvent(new CustomEvent('zoom-changed', { detail: { scale: this.scale } }));
+  }
+
+  zoomToPoint(newScale, clientX, clientY) {
+    newScale = Math.max(this.config.minZoom, Math.min(this.config.maxZoom, newScale));
+
+    const rect = this.getBoundingClientRect();
+    const mouseX = clientX - rect.left;
+    const mouseY = clientY - rect.top;
+
+    const canvasX = (mouseX - this.canvasOffset.x) / this.scale;
+    const canvasY = (mouseY - this.canvasOffset.y) / this.scale;
+
+    this.scale = newScale;
+    this.canvasOffset.x = mouseX - canvasX * this.scale;
+    this.canvasOffset.y = mouseY - canvasY * this.scale;
+
+    this.updateCanvasPosition();
+    if (this.config.showGrid) {
+      this.drawGrid();
+    }
+
+    this.dispatchEvent(new CustomEvent('zoom-changed', { detail: { scale: this.scale } }));
+  }
+
+  // Node Management
+  addNode(nodeData = {}) {
+    const nodeId = nodeData.id || this.generateId('node');
+    const position = nodeData.position || this.getCenter();
+    const storedData = {
+      ...nodeData,
+      id: nodeId,
+      title: nodeData.title ?? 'Node',
+      position: { x: position.x, y: position.y },
+      inputs: Array.isArray(nodeData.inputs) ? nodeData.inputs : [],
+      outputs: Array.isArray(nodeData.outputs) ? nodeData.outputs : []
+    };
+
+    const nodeElement = this.createNodeElement(nodeId, storedData);
+
+    this.nodes.set(nodeId, {
+      element: nodeElement,
+      data: storedData
+    });
+
+    if (!this._nodeEdges.has(nodeId)) {
+      this._nodeEdges.set(nodeId, new Set());
+    }
+
+    this.nodesLayer.appendChild(nodeElement);
+
+    this.dispatchEvent(
+      new CustomEvent('node-added', {
+        detail: { nodeId, node: nodeElement, data: storedData }
+      })
+    );
+
+    return nodeElement;
+  }
+
+  createNodeElement(nodeId, data) {
+    const node = document.createElement('div');
+    node.className = 'node';
+    node.dataset.nodeId = nodeId;
+    node.style.left = `${data.position.x}px`;
+    node.style.top = `${data.position.y}px`;
+
+    if (data.color) {
+      node.style.setProperty('--port-color', data.color);
+    }
+
+    // Header (safe textContent — no innerHTML XSS)
+    const header = document.createElement('div');
+    header.className = 'node-header';
+
+    const titleEl = document.createElement('div');
+    titleEl.className = 'title';
+    titleEl.textContent = data.title || 'Node';
+    header.appendChild(titleEl);
+
+    // Body
+    const body = document.createElement('div');
+    body.className = 'node-body';
+
+    // Inputs column
+    const inputsCol = document.createElement('div');
+    inputsCol.className = 'ports-column inputs';
+    for (const input of data.inputs || []) {
+      inputsCol.appendChild(this._createPortRow(input, 'input'));
+    }
+
+    // Display column
+    const displayCol = document.createElement('div');
+    displayCol.className = 'display-column';
+    const displayEl = document.createElement('div');
+    displayEl.className = 'display';
+    if (data.content) {
+      displayEl.innerHTML = this.config.allowUnsafeHTML
+        ? String(data.content)
+        : sanitizeHTML(data.content);
+    }
+    displayCol.appendChild(displayEl);
+
+    // Outputs column
+    const outputsCol = document.createElement('div');
+    outputsCol.className = 'ports-column outputs';
+    for (const output of data.outputs || []) {
+      outputsCol.appendChild(this._createPortRow(output, 'output'));
+    }
+
+    body.appendChild(inputsCol);
+    body.appendChild(displayCol);
+    body.appendChild(outputsCol);
+
+    node.appendChild(header);
+    node.appendChild(body);
+
+    this.setupNodeEventListeners(node);
+    return node;
+  }
+
+  _createPortRow(portData, direction) {
+    const row = document.createElement('div');
+    row.className = 'port-row';
+
+    const portEl = document.createElement('div');
+    portEl.className = `port ${direction}`;
+    portEl.dataset.portId = String(portData.id ?? '');
+    portEl.dataset.portType = String(portData.type ?? 'any');
+    const labelText = String(portData.label ?? portData.id ?? '');
+    portEl.title = `${labelText} (${portEl.dataset.portType})`;
+
+    const labelEl = document.createElement('span');
+    labelEl.className = 'port-label';
+    labelEl.textContent = labelText;
+
+    if (direction === 'input') {
+      row.appendChild(portEl);
+      row.appendChild(labelEl);
+    } else {
+      row.appendChild(labelEl);
+      row.appendChild(portEl);
+    }
+
+    return row;
+  }
+
+  setupNodeEventListeners(node) {
+    const header = node.querySelector('.node-header');
+
+    if (header) {
+      header.addEventListener('pointerdown', (e) => {
+        if (e.target.classList.contains('port')) return;
+        e.stopPropagation();
+
+        if (typeof this.focus === 'function') {
+          this.focus({ preventScroll: true });
+        }
+
+        // Multi-select toggle with Shift or Ctrl/Cmd
+        if (e.shiftKey || e.ctrlKey || e.metaKey) {
+          if (node.classList.contains('selected')) {
+            node.classList.remove('selected');
+            if (this.selectedElement === node) {
+              this.selectedElement = this.shadowRoot.querySelector('.node.selected');
+            }
+          } else {
+            node.classList.add('selected');
+            this.selectedElement = node;
+          }
+
+          const selectedCount = this.shadowRoot.querySelectorAll('.node.selected').length;
+          this.dispatchEvent(
+            new CustomEvent('selection-changed', {
+              detail: {
+                selected: selectedCount > 1 ? 'multiple' : this.selectedElement,
+                count: selectedCount
+              }
+            })
+          );
+          return;
+        }
+
+        const currentSelected = this.shadowRoot.querySelectorAll('.node.selected');
+        const isPartOfMultiSelect =
+          currentSelected.length > 1 && node.classList.contains('selected');
+
+        if (!isPartOfMultiSelect) {
+          this.clearSelection();
+          this.selectNode(node);
+        }
+
+        const nodesToDrag = Array.from(this.shadowRoot.querySelectorAll('.node.selected'));
+        this._dragState = {
+          primaryNode: node,
+          startX: e.clientX,
+          startY: e.clientY,
+          items: nodesToDrag.map((n) => ({
+            node: n,
+            startX: parseFloat(n.style.left) || 0,
+            startY: parseFloat(n.style.top) || 0
+          }))
+        };
+      });
+    }
+
+    // Port connection handling
+    node.querySelectorAll('.port').forEach((port) => {
+      port.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+
+        const portId = port.dataset.portId;
+        const portType = port.classList.contains('output') ? 'output' : 'input';
+        const position = this.getPortPosition(port);
+
+        this.startEdgeCreation(node, port, portId, portType, position);
+      });
+    });
+  }
+
+  getNodePosition(node) {
+    return {
+      x: parseFloat(node.style.left) || 0,
+      y: parseFloat(node.style.top) || 0
+    };
+  }
+
+  getPortPosition(port) {
+    const portRect = port.getBoundingClientRect();
+    const editorRect = this.getBoundingClientRect();
+
+    return {
+      x: (portRect.left + portRect.width / 2 - editorRect.left - this.canvasOffset.x) / this.scale,
+      y: (portRect.top + portRect.height / 2 - editorRect.top - this.canvasOffset.y) / this.scale
+    };
+  }
+
+  removeNode(nodeId) {
+    const nodeObj = this.nodes.get(nodeId);
+    if (!nodeObj) return;
+
+    const edgeIds = Array.from(this._nodeEdges.get(nodeId) || []);
+    edgeIds.forEach((edgeId) => this.removeEdge(edgeId));
+
+    if (this.selectedElement === nodeObj.element) {
+      this.selectedElement = null;
+    }
+
+    nodeObj.element.remove();
+    this.nodes.delete(nodeId);
+    this._nodeEdges.delete(nodeId);
+
+    this.dispatchEvent(new CustomEvent('node-removed', { detail: { nodeId } }));
+  }
+
+  selectNode(node) {
+    this.clearSelection();
+    this.selectedElement = node;
+    node.classList.add('selected');
+    this.dispatchEvent(
+      new CustomEvent('selection-changed', {
+        detail: { selected: node, nodeId: node.dataset.nodeId }
+      })
+    );
+  }
+
+  // Edge Management
+  startEdgeCreation(node, port, portId, portType, position) {
+    this.currentEdge = {
+      sourceNode: node,
+      sourcePort: port,
+      sourcePortId: portId,
+      sourcePortType: portType,
+      startPosition: position,
+      element: this.createTemporaryEdge()
+    };
+
+    this.edgesLayer.appendChild(this.currentEdge.element);
+  }
+
+  createTemporaryEdge() {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.classList.add('edge', 'temporary');
+    return path;
+  }
+
+  /**
+   * Find the nearest compatible port within config.snapRadius (in screen pixels).
+   * @param {number} clientX
+   * @param {number} clientY
+   * @returns {HTMLElement|null}
+   */
+  findSnapPort(clientX, clientY) {
+    if (!this.currentEdge) return null;
+
+    const snapRadius = Math.max(0, Number(this.config.snapRadius) || 0);
+    const sourceNodeId = this.currentEdge.sourceNode.dataset.nodeId;
+    const expectedClass = this.currentEdge.sourcePortType === 'output' ? 'input' : 'output';
+    const sourceDataType = this.currentEdge.sourcePort.dataset.portType || 'any';
+
+    let bestPort = null;
+    let bestDist = Infinity;
+
+    const candidatePorts = this.shadowRoot.querySelectorAll(`.port.${expectedClass}`);
+    for (const port of candidatePorts) {
+      if (port === this.currentEdge.sourcePort) continue;
+
+      const targetNode = port.closest('.node');
+      if (!targetNode || targetNode.dataset.nodeId === sourceNodeId) continue;
+
+      if (this.config.validatePortTypes) {
+        const targetDataType = port.dataset.portType || 'any';
+        if (sourceDataType !== 'any' && targetDataType !== 'any' && sourceDataType !== targetDataType) {
+          continue;
+        }
+      }
+
+      const rect = port.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dist = Math.hypot(clientX - cx, clientY - cy);
+
+      const insideRect =
+        clientX >= rect.left &&
+        clientX <= rect.right &&
+        clientY >= rect.top &&
+        clientY <= rect.bottom;
+
+      if ((insideRect || dist <= snapRadius) && dist < bestDist) {
+        bestDist = dist;
+        bestPort = port;
+      }
+    }
+
+    return bestPort;
+  }
+
+  updateTemporaryEdge(event) {
+    if (!this.currentEdge) return;
+
+    const snapPort = this.findSnapPort(event.clientX, event.clientY);
+
+    let endPos;
+    if (snapPort) {
+      endPos = this.getPortPosition(snapPort);
+    } else {
+      const rect = this.getBoundingClientRect();
+      endPos = {
+        x: (event.clientX - rect.left - this.canvasOffset.x) / this.scale,
+        y: (event.clientY - rect.top - this.canvasOffset.y) / this.scale
+      };
+    }
+
+    const pathData = this.calculateEdgePath(this.currentEdge.startPosition, endPos);
+    this.currentEdge.element.setAttribute('d', pathData);
+
+    // Update hover highlight cleanly
+    this.shadowRoot.querySelectorAll('.port.hover').forEach((p) => {
+      if (p !== snapPort) p.classList.remove('hover');
+    });
+    if (snapPort) {
+      snapPort.classList.add('hover');
+    }
+  }
+
+  finalizeEdge(event) {
+    if (!this.currentEdge) return;
+
+    const targetPort = this.findSnapPort(event.clientX, event.clientY);
+
+    if (targetPort) {
+      const targetNode = targetPort.closest('.node');
+      const targetPortId = targetPort.dataset.portId;
+      const sourceNodeId = this.currentEdge.sourceNode.dataset.nodeId;
+      const targetNodeId = targetNode.dataset.nodeId;
+
+      if (this.currentEdge.sourcePortType === 'output') {
+        this.addEdge(sourceNodeId, targetNodeId, this.currentEdge.sourcePortId, targetPortId);
+      } else {
+        this.addEdge(targetNodeId, sourceNodeId, targetPortId, this.currentEdge.sourcePortId);
+      }
+    }
+
+    this.currentEdge.element.remove();
+    this.currentEdge = null;
+
+    this.shadowRoot.querySelectorAll('.port.hover').forEach((p) => {
+      p.classList.remove('hover');
+    });
+  }
+
+  addEdge(sourceNodeId, targetNodeId, sourcePortId, targetPortId) {
+    if (sourceNodeId === targetNodeId) {
+      return null;
+    }
+
+    const sourceNode = this.nodes.get(sourceNodeId);
+    const targetNode = this.nodes.get(targetNodeId);
+    if (!sourceNode || !targetNode) {
+      console.warn('Cannot add edge: source or target node not found');
+      return null;
+    }
+
+    const sourcePort = sourceNode.element.querySelector(`[data-port-id="${sourcePortId}"]`);
+    const targetPort = targetNode.element.querySelector(`[data-port-id="${targetPortId}"]`);
+    if (!sourcePort || !targetPort) {
+      console.warn('Cannot add edge: source or target port not found');
+      return null;
+    }
+
+    if (this.config.validatePortTypes) {
+      const sType = sourcePort.dataset.portType || 'any';
+      const tType = targetPort.dataset.portType || 'any';
+      if (sType !== 'any' && tType !== 'any' && sType !== tType) {
+        console.warn(`Incompatible port types: ${sType} -> ${tType}`);
+        return null;
+      }
+    }
+
+    // Check if edge already exists
+    const existing = Array.from(this.edges.values()).find(
+      (edge) =>
+        edge.sourceNode === sourceNodeId &&
+        edge.targetNode === targetNodeId &&
+        edge.sourcePort === sourcePortId &&
+        edge.targetPort === targetPortId
+    );
+
+    if (existing) {
+      console.warn('Edge already exists');
+      return null;
+    }
+
+    const edgeId = this.generateId('edge');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.classList.add('edge');
+    path.dataset.edgeId = edgeId;
+
+    const edgeData = {
+      sourceNode: sourceNodeId,
+      targetNode: targetNodeId,
+      sourcePort: sourcePortId,
+      targetPort: targetPortId,
+      element: path
+    };
+
+    this.edges.set(edgeId, edgeData);
+    if (!this._nodeEdges.has(sourceNodeId)) this._nodeEdges.set(sourceNodeId, new Set());
+    if (!this._nodeEdges.has(targetNodeId)) this._nodeEdges.set(targetNodeId, new Set());
+    this._nodeEdges.get(sourceNodeId).add(edgeId);
+    this._nodeEdges.get(targetNodeId).add(edgeId);
+
+    this.edgesLayer.appendChild(path);
+    this.updateEdgePath(edgeData);
+
+    path.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.selectEdge(edgeData);
+    });
+
+    this.dispatchEvent(
+      new CustomEvent('edge-added', {
+        detail: { edgeId, sourceNodeId, targetNodeId, sourcePortId, targetPortId }
+      })
+    );
+
+    return edgeData;
+  }
+
+  updateEdgePath(edgeData) {
+    const sourceNode = this.nodes.get(edgeData.sourceNode);
+    const targetNode = this.nodes.get(edgeData.targetNode);
+    if (!sourceNode || !targetNode) return;
+
+    const sourcePort = sourceNode.element.querySelector(`[data-port-id="${edgeData.sourcePort}"]`);
+    const targetPort = targetNode.element.querySelector(`[data-port-id="${edgeData.targetPort}"]`);
+    if (!sourcePort || !targetPort) return;
+
+    const startPos = this.getPortPosition(sourcePort);
+    const endPos = this.getPortPosition(targetPort);
+
+    const pathData = this.calculateEdgePath(startPos, endPos);
+    edgeData.element.setAttribute('d', pathData);
+  }
+
+  updateAllEdges() {
+    this.edges.forEach((edgeData) => this.updateEdgePath(edgeData));
+  }
+
+  calculateEdgePath(start, end) {
+    switch (this.config.edgeStyle) {
+      case 'straight':
+        return `M ${start.x},${start.y} L ${end.x},${end.y}`;
+
+      case 'step': {
+        const midX = (start.x + end.x) / 2;
+        return `M ${start.x},${start.y} L ${midX},${start.y} L ${midX},${end.y} L ${end.x},${end.y}`;
+      }
+
+      case 'bezier':
+      default: {
+        const dx = Math.abs(end.x - start.x);
+        const controlOffset = Math.min(dx * 0.5, 150);
+        const cp1x = start.x + controlOffset;
+        const cp1y = start.y;
+        const cp2x = end.x - controlOffset;
+        const cp2y = end.y;
+        return `M ${start.x},${start.y} C ${cp1x},${cp1y} ${cp2x},${cp2y} ${end.x},${end.y}`;
+      }
+    }
+  }
+
+  updateConnectedEdges(node) {
+    const nodeId = node.dataset.nodeId;
+    const edgeIds = this._nodeEdges.get(nodeId);
+    if (!edgeIds) return;
+
+    edgeIds.forEach((edgeId) => {
+      const edge = this.edges.get(edgeId);
+      if (edge) {
+        this.updateEdgePath(edge);
+      }
+    });
+  }
+
+  removeEdge(edgeId) {
+    const edge = this.edges.get(edgeId);
+    if (!edge) return;
+
+    if (this.selectedElement === edge.element) {
+      this.selectedElement = null;
+    }
+
+    edge.element.remove();
+    this.edges.delete(edgeId);
+    this._nodeEdges.get(edge.sourceNode)?.delete(edgeId);
+    this._nodeEdges.get(edge.targetNode)?.delete(edgeId);
+
+    this.dispatchEvent(
+      new CustomEvent('edge-removed', {
+        detail: {
+          edgeId,
+          sourceNodeId: edge.sourceNode,
+          targetNodeId: edge.targetNode,
+          sourcePortId: edge.sourcePort,
+          targetPortId: edge.targetPort
+        }
+      })
+    );
+  }
+
+  selectEdge(edgeData) {
+    this.clearSelection();
+    this.selectedElement = edgeData.element;
+    edgeData.element.classList.add('selected');
+
+    this.dispatchEvent(
+      new CustomEvent('selection-changed', {
+        detail: {
+          selected: edgeData.element,
+          type: 'edge',
+          edgeId: edgeData.element.dataset.edgeId
+        }
+      })
+    );
+  }
+
+  // Selection Management
+  clearSelection() {
+    this.shadowRoot.querySelectorAll('.node.selected').forEach((node) => {
+      node.classList.remove('selected');
+    });
+
+    this.shadowRoot.querySelectorAll('.edge.selected').forEach((edge) => {
+      edge.classList.remove('selected');
+    });
+
+    this.selectedElement = null;
+
+    this.dispatchEvent(
+      new CustomEvent('selection-changed', {
+        detail: { selected: null, count: 0 }
+      })
+    );
+  }
+
+  deleteSelected() {
+    const selectedNodes = this.shadowRoot.querySelectorAll('.node.selected');
+
+    if (selectedNodes.length > 0) {
+      selectedNodes.forEach((node) => {
+        this.removeNode(node.dataset.nodeId);
+      });
+      this.selectedElement = null;
+      return;
+    }
+
+    if (!this.selectedElement) return;
+
+    if (this.selectedElement.classList.contains('node')) {
+      this.removeNode(this.selectedElement.dataset.nodeId);
+    } else if (this.selectedElement.classList.contains('edge')) {
+      this.removeEdge(this.selectedElement.dataset.edgeId);
+    }
+
+    this.selectedElement = null;
+  }
+
+  // Utility
+  generateId(prefix = 'id') {
+    this.nodeIdCounter += 1;
+    return `${prefix}-${Date.now().toString(36)}-${this.nodeIdCounter}-${Math.random().toString(36).substring(2, 8)}`;
+  }
+
+  getCenter() {
+    const rect = this.getBoundingClientRect();
+    return {
+      x: (rect.width / 2 - this.canvasOffset.x) / this.scale,
+      y: (rect.height / 2 - this.canvasOffset.y) / this.scale
+    };
+  }
+
+  // Public API
+  setConfig(config = {}) {
+    const oldConfig = { ...this.config };
+    this.config = { ...this.config, ...config };
+
+    // Theme change
+    if ('theme' in config && config.theme !== oldConfig.theme) {
+      this._syncHostAttributes();
+      if (this.config.showGrid) {
+        this.drawGrid();
+      }
+    }
+
+    // Grid visibility change
+    if ('showGrid' in config && config.showGrid !== oldConfig.showGrid) {
+      if (config.showGrid) {
+        this.drawGrid();
+      } else if (this.gridCanvas) {
+        const ctx = this.gridCanvas.getContext('2d');
+        ctx?.clearRect(0, 0, this.gridCanvas.width, this.gridCanvas.height);
+      }
+    }
+
+    // Grid size change
+    if ('gridSize' in config && config.gridSize !== oldConfig.gridSize && this.config.showGrid) {
+      this.drawGrid();
+    }
+
+    // Edge style change -> re-render all edges
+    if ('edgeStyle' in config && config.edgeStyle !== oldConfig.edgeStyle) {
+      this.updateAllEdges();
+    }
+
+    // Layout change -> update host attribute & refresh edge anchors
+    if ('nodeLayout' in config && config.nodeLayout !== oldConfig.nodeLayout) {
+      this._syncHostAttributes();
+      this.updateAllEdges();
+    }
+  }
+
+  setStylesheet(css) {
+    const existing = this.shadowRoot.querySelector('style.custom-stylesheet');
+    if (existing) {
+      existing.remove();
+    }
+
+    const styleElement = document.createElement('style');
+    styleElement.className = 'custom-stylesheet';
+    styleElement.textContent = css;
+    this.shadowRoot.appendChild(styleElement);
+  }
+
+  loadStylesheetFromURL(url) {
+    return new Promise((resolve, reject) => {
+      const existing = this.shadowRoot.querySelector('link.custom-stylesheet');
+      if (existing) {
+        existing.remove();
+      }
+
+      const link = document.createElement('link');
+      link.className = 'custom-stylesheet';
+      link.rel = 'stylesheet';
+      link.href = url;
+      link.onload = () => resolve();
+      link.onerror = () => reject(new Error(`Failed to load stylesheet: ${url}`));
+      this.shadowRoot.appendChild(link);
+    });
+  }
+
+  getNodes() {
+    return Array.from(this.nodes.entries()).map(([id, node]) => ({
+      id,
+      element: node.element,
+      data: node.data
+    }));
+  }
+
+  getEdges() {
+    return Array.from(this.edges.entries()).map(([id, edge]) => ({
+      id,
+      ...edge
+    }));
+  }
+
+  exportGraph() {
+    const nodes = Array.from(this.nodes.entries()).map(([id, node]) => ({
+      ...node.data,
+      id,
+      position: this.getNodePosition(node.element)
+    }));
+
+    const edges = Array.from(this.edges.entries()).map(([id, edge]) => ({
+      id,
+      source: edge.sourceNode,
+      target: edge.targetNode,
+      sourcePort: edge.sourcePort,
+      targetPort: edge.targetPort
+    }));
+
+    return { nodes, edges };
+  }
+
+  importGraph(data) {
+    if (!data || typeof data !== 'object') return;
+    this.clearGraph();
+
+    const nodes = Array.isArray(data.nodes) ? data.nodes : [];
+    const edges = Array.isArray(data.edges) ? data.edges : [];
+
+    nodes.forEach((nodeData) => this.addNode(nodeData));
+    edges.forEach((edgeData) =>
+      this.addEdge(edgeData.source, edgeData.target, edgeData.sourcePort, edgeData.targetPort)
+    );
+  }
+
+  clearGraph() {
+    Array.from(this.nodes.keys()).forEach((id) => this.removeNode(id));
+    Array.from(this.edges.keys()).forEach((id) => this.removeEdge(id));
+  }
+
+  centerView() {
+    this.canvasOffset = { x: 0, y: 0 };
+    this.scale = 1;
+    this.updateCanvasPosition();
+    if (this.config.showGrid) {
+      this.drawGrid();
+    }
+    this.dispatchEvent(new CustomEvent('zoom-changed', { detail: { scale: this.scale } }));
+  }
+
+  fitToView() {
+    if (this.nodes.size === 0) {
+      this.centerView();
+      return;
+    }
+
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+
+    this.nodes.forEach((node) => {
+      const pos = this.getNodePosition(node.element);
+      const rect = node.element.getBoundingClientRect();
+      minX = Math.min(minX, pos.x);
+      minY = Math.min(minY, pos.y);
+      maxX = Math.max(maxX, pos.x + rect.width / this.scale);
+      maxY = Math.max(maxY, pos.y + rect.height / this.scale);
+    });
+
+    const padding = 50;
+    const graphWidth = maxX - minX + padding * 2;
+    const graphHeight = maxY - minY + padding * 2;
+
+    const rect = this.getBoundingClientRect();
+    const scaleX = rect.width / graphWidth;
+    const scaleY = rect.height / graphHeight;
+
+    this.scale = Math.max(this.config.minZoom, Math.min(scaleX, scaleY, 1));
+
+    const centerX = (minX + maxX) / 2;
+    const centerY = (minY + maxY) / 2;
+
+    this.canvasOffset.x = rect.width / 2 - centerX * this.scale;
+    this.canvasOffset.y = rect.height / 2 - centerY * this.scale;
+
+    this.updateCanvasPosition();
+    if (this.config.showGrid) {
+      this.drawGrid();
+    }
+    this.dispatchEvent(new CustomEvent('zoom-changed', { detail: { scale: this.scale } }));
+  }
+
+  updateNodeContent(nodeId, content) {
+    const node = this.nodes.get(nodeId);
+    if (!node) return;
+
+    const sanitized = this.config.allowUnsafeHTML ? String(content || '') : sanitizeHTML(content);
+    node.data.content = sanitized;
+
+    const display = node.element.querySelector('.display');
+    if (display) {
+      display.innerHTML = sanitized;
+    }
+  }
+
+  updateNodeTitle(nodeId, title) {
+    const node = this.nodes.get(nodeId);
+    if (!node) return;
+
+    const nextTitle = String(title ?? '');
+    node.data.title = nextTitle;
+
+    const titleEl = node.element.querySelector('.title');
+    if (titleEl) {
+      titleEl.textContent = nextTitle;
+    }
+  }
+
+  getNodeData(nodeId) {
+    const node = this.nodes.get(nodeId);
+    return node
+      ? {
+          ...node.data,
+          position: this.getNodePosition(node.element)
+        }
+      : null;
+  }
+}
+
+/**
+ * Safely register the custom element in browser environments.
+ * @param {string} [tagName='graph-editor']
+ * @returns {boolean} True if registered during this call
+ */
+function registerGraphEditor(tagName = 'graph-editor') {
+  if (typeof customElements !== 'undefined' && !customElements.get(tagName)) {
+    customElements.define(tagName, GraphEditor);
+    return true;
+  }
+  return false;
+}
+
+registerGraphEditor('graph-editor');
+
+export { GraphEditor, registerGraphEditor, getEditorStyles, sanitizeHTML };
+export default GraphEditor;

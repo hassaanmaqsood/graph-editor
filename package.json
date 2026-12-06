@@ -1,16 +1,38 @@
 {
-  "name": "@yourusername/graph-editor",
+  "name": "@hassaanmaqsood/graph-editor",
   "version": "1.0.0",
   "description": "A lightweight, customizable node-based graph editor web component with zero dependencies",
-  "main": "graph-editor-unified.js",
+  "type": "module",
+  "main": "./dist/graph-editor.esm.js",
+  "module": "./dist/graph-editor.esm.js",
+  "types": "./types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/graph-editor.esm.js",
+      "default": "./dist/graph-editor.esm.js"
+    },
+    "./src": {
+      "types": "./types/index.d.ts",
+      "import": "./src/index.js"
+    },
+    "./unified": "./graph-editor-unified.js",
+    "./themes/*": "./themes/*"
+  },
   "files": [
+    "dist/",
+    "src/",
+    "types/",
     "graph-editor-unified.js",
     "themes/",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
-    "demo": "python -m http.server 8000",
+    "build": "node scripts/build.mjs",
+    "build:check": "node scripts/build.mjs --check",
+    "test": "node --test tests/*.test.mjs",
+    "demo": "python3 -m http.server 8000",
     "demo:node": "npx serve ."
   },
   "keywords": [
@@ -21,6 +43,7 @@
     "flow-editor",
     "no-dependencies",
     "vanilla-js",
+    "esm",
     "customizable",
     "lightweight",
     "graph-editor",
@@ -29,17 +52,17 @@
     "workflow",
     "dataflow"
   ],
-  "author": "Your Name <your.email@example.com>",
+  "author": "Hassaan Maqsood",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/yourusername/graph-editor.git"
+    "url": "https://github.com/hassaanmaqsood/graph-editor.git"
   },
   "bugs": {
-    "url": "https://github.com/yourusername/graph-editor/issues"
+    "url": "https://github.com/hassaanmaqsood/graph-editor/issues"
   },
-  "homepage": "https://github.com/yourusername/graph-editor#readme",
+  "homepage": "https://github.com/hassaanmaqsood/graph-editor#readme",
   "engines": {
-    "node": ">=12.0.0"
+    "node": ">=18.0.0"
   }
 }

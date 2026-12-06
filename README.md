@@ -32,14 +32,23 @@ A lightweight, powerful, and fully customizable node-based graph editor built wi
 curl -O https://raw.githubusercontent.com/hassaanmaqsood/graph-editor/main/graph-editor-unified.js
 ```
 
-**Option 2: CDN (via jsDelivr)**
+**Option 2: CDN (via jsDelivr — Classic or Native ESM)**
 ```html
+<!-- Classic script -->
 <script src="https://cdn.jsdelivr.net/gh/hassaanmaqsood/graph-editor@main/graph-editor-unified.js"></script>
+
+<!-- Native ES Module -->
+<script type="module">
+  import { GraphEditor } from 'https://cdn.jsdelivr.net/gh/hassaanmaqsood/graph-editor@main/dist/graph-editor.esm.js';
+</script>
 ```
 
-**Option 3: npm (coming soon)**
+**Option 3: npm (ESM + TypeScript types)**
 ```bash
 npm install @hassaanmaqsood/graph-editor
+```
+```javascript
+import { GraphEditor } from '@hassaanmaqsood/graph-editor';
 ```
 
 ### Basic Usage
@@ -352,30 +361,44 @@ editor.addEdge(process.dataset.nodeId, end.dataset.nodeId, 'out', 'in');
 
 ### Live Demos
 
-- [Basic Usage](https://raw.githubusercontent.com/hassaanmaqsood/graph-editor/main/demo-unified.html)
-- [Keyboard & Zoom Controls](https://raw.githubusercontent.com/hassaanmaqsood/graph-editor/main/keyboard-zoom-demo.html)
-- [Custom Styling](https://raw.githubusercontent.com/hassaanmaqsood/graph-editor/main/styling-demo.html)
-- [Stylesheet Methods](https://raw.githubusercontent.com/hassaanmaqsood/graph-editor/main/stylesheet-methods-demo.html)
+- [Native ESM Demo](demos/esm-demo.html)
+- [Basic Usage](demos/demo-unified.html)
+- [Keyboard & Zoom Controls](demos/keyboard-zoom-demo.html)
+- [Stylesheet Methods](demos/stylesheet-methods-demo.html)
 
 ## 🏗️ Project Structure
 
 ```
 graph-editor/
-├── graph-editor-unified.js      # Main component (~30KB)
+├── src/                         # Modular ESM source
+│   ├── index.js
+│   ├── graph-editor.js
+│   ├── styles.js
+│   └── sanitize.js
+├── dist/
+│   └── graph-editor.esm.js      # Single-file ESM bundle
+├── types/
+│   └── index.d.ts               # TypeScript definitions
+├── graph-editor-unified.js      # Classic browser bundle
 ├── themes/                      # Pre-made themes
 │   ├── cyberpunk.css
 │   ├── minimal-light.css
 │   ├── neon.css
 │   └── blueprint.css
 ├── demos/                       # Example implementations
+│   ├── esm-demo.html
 │   ├── demo-unified.html
 │   ├── keyboard-zoom-demo.html
-│   ├── styling-demo.html
 │   └── stylesheet-methods-demo.html
+├── tests/
+│   └── graph-editor.test.mjs    # Automated test suite
 ├── docs/                        # Documentation
 │   ├── API.md
-│   ├── STYLING.md
-│   └── EXAMPLES.md
+│   └── STYLING.md
+├── scripts/
+│   └── build.mjs                # Zero-dependency bundle builder
+├── .github/workflows/
+│   └── ci.yml                   # GitHub Actions CI
 ├── package.json
 ├── LICENSE
 └── README.md

@@ -132,10 +132,10 @@
     <h1>📚 Stylesheet Methods Demo</h1>
     <p class="subtitle">Four different ways to apply custom styles to the Graph Editor</p>
     <div class="controls">
-      <button class="active" onclick="loadTheme('cyberpunk')">Cyberpunk</button>
-      <button onclick="loadTheme('minimal-light')">Minimal Light</button>
-      <button onclick="loadTheme('neon')">Neon</button>
-      <button onclick="loadTheme('blueprint')">Blueprint</button>
+      <button onclick="loadTheme('cyberpunk', this)">Cyberpunk</button>
+      <button class="active" onclick="loadTheme('minimal-light', this)">Minimal Light</button>
+      <button onclick="loadTheme('neon', this)">Neon</button>
+      <button onclick="loadTheme('blueprint', this)">Blueprint</button>
     </div>
   </header>
 
@@ -179,7 +179,7 @@
         <span class="method-badge">HTML + File</span>
       </div>
       <graph-editor id="editor2">
-        <link slot="stylesheet" href="themes/cyberpunk.css">
+        <link slot="stylesheet" href="../themes/cyberpunk.css">
       </graph-editor>
       <div class="code-example">
 &lt;graph-editor&gt;
@@ -222,7 +222,7 @@ await editor.loadStylesheetFromURL(
     </div>
   </main>
 
-  <script src="graph-editor-unified.js"></script>
+  <script src="../graph-editor-unified.js"></script>
   <script>
     const editors = [
       document.getElementById('editor1'),
@@ -264,7 +264,7 @@ await editor.loadStylesheetFromURL(
     editors[2].setStylesheet(css3);
 
     // Method 4: Load from URL
-    editors[3].loadStylesheetFromURL('themes/minimal-light.css');
+    editors[3].loadStylesheetFromURL('../themes/minimal-light.css');
 
     // Create demo graph
     function createDemoGraph(editor) {
@@ -296,15 +296,17 @@ await editor.loadStylesheetFromURL(
     }
 
     // Theme switcher for Method 4 editor
-    function loadTheme(theme) {
+    function loadTheme(theme, buttonEl) {
       // Update button states
       document.querySelectorAll('button').forEach(btn => {
         btn.classList.remove('active');
       });
-      event.target.classList.add('active');
+      if (buttonEl) {
+        buttonEl.classList.add('active');
+      }
 
       // Load theme in editor 4
-      editors[3].loadStylesheetFromURL(`themes/${theme}.css`);
+      editors[3].loadStylesheetFromURL(`../themes/${theme}.css`);
     }
   </script>
 </body>
