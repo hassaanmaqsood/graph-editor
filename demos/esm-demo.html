@@ -3,8 +3,33 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Graph Editor - ESM Module Demo</title>
+  <title>Graph Editor — OpenCAD Design System (ESM)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
+    :root {
+      --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+      --accent: #0C71E4;
+      --accent-deep: #0A50A8;
+      --accent-soft: #5AA9FF;
+      --bg: #FFFFFF;
+      --surface-rgb: 247, 247, 248;
+      --ink: #18181B;
+      --ink-2: #52525B;
+      --ink-3: #71717A;
+      --border: rgba(24, 24, 27, 0.08);
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #09090B;
+      --surface-rgb: 20, 20, 23;
+      --ink: #F4F4F5;
+      --ink-2: #A1A1AA;
+      --ink-3: #71717A;
+      --border: rgba(255, 255, 255, 0.08);
+    }
+
     * {
       margin: 0;
       padding: 0;
@@ -12,355 +37,256 @@
     }
 
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: #0d1117;
-      color: #e6edf3;
+      font-family: var(--font-mono);
+      background: var(--bg);
+      color: var(--ink);
       height: 100vh;
-      display: flex;
-      flex-direction: column;
       overflow: hidden;
-    }
-
-    header {
-      background: #161b22;
-      border-bottom: 1px solid #30363d;
-      padding: 0.75rem 1rem;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-    }
-
-    .brand h1 {
-      font-size: 1.1rem;
-      font-weight: 600;
-    }
-
-    .badge {
-      background: #1f6feb;
-      color: #fff;
-      font-size: 0.72rem;
-      font-weight: 600;
-      padding: 0.2rem 0.5rem;
-      border-radius: 999px;
-    }
-
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    button,
-    select {
-      background: #21262d;
-      color: #e6edf3;
-      border: 1px solid #30363d;
-      border-radius: 6px;
-      padding: 0.4rem 0.7rem;
-      font-size: 0.85rem;
-      cursor: pointer;
-    }
-
-    button.primary {
-      background: #238636;
-      border-color: #2ea043;
-    }
-
-    button.primary:hover {
-      background: #2ea043;
-    }
-
-    button:hover,
-    select:hover {
-      border-color: #58a6ff;
-    }
-
-    label.toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      font-size: 0.82rem;
-      color: #8b949e;
-      cursor: pointer;
-      padding: 0.25rem 0.4rem;
-    }
-
-    .workspace {
-      flex: 1;
-      display: grid;
-      grid-template-columns: 1fr 280px;
-      min-height: 0;
-    }
-
-    .canvas-wrap {
-      padding: 0.75rem;
-      min-height: 0;
+      position: relative;
     }
 
     graph-editor {
       width: 100%;
       height: 100%;
-      border-radius: 10px;
-      border: 1px solid #30363d;
-    }
-
-    aside {
-      background: #161b22;
-      border-left: 1px solid #30363d;
-      padding: 0.85rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-      overflow-y: auto;
-    }
-
-    aside h2 {
-      font-size: 0.85rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: #8b949e;
-    }
-
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 0.5rem;
-    }
-
-    .stat {
-      background: #0d1117;
-      border: 1px solid #30363d;
-      border-radius: 6px;
-      padding: 0.5rem;
-      text-align: center;
-    }
-
-    .stat strong {
       display: block;
-      font-size: 1.1rem;
-      color: #58a6ff;
     }
 
-    .stat span {
-      font-size: 0.72rem;
-      color: #8b949e;
-    }
-
-    .log {
-      flex: 1;
-      background: #0d1117;
-      border: 1px solid #30363d;
-      border-radius: 6px;
-      padding: 0.5rem;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.75rem;
-      overflow-y: auto;
+    /* High-Action Floating Controls: Generous negative space + single translucent surface, zero nested boxes */
+    .floating-bar {
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      z-index: 20;
       display: flex;
-      flex-direction: column;
-      gap: 0.3rem;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: rgba(var(--surface-rgb), 0.86);
+      backdrop-filter: blur(12px);
+      border-radius: 10px;
     }
 
-    .log-entry {
-      color: #c9d1d9;
-      border-bottom: 1px solid #21262d;
-      padding-bottom: 0.25rem;
+    .brand {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink);
+      padding-right: 8px;
     }
 
-    .log-entry time {
-      color: #8b949e;
-      margin-right: 0.35rem;
+    .brand span {
+      color: var(--accent);
     }
 
-    @media (max-width: 900px) {
-      .workspace {
-        grid-template-columns: 1fr;
-        grid-template-rows: 1fr 200px;
-      }
-      aside {
-        border-left: none;
-        border-top: 1px solid #30363d;
-      }
+    button,
+    select {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: color 0.12s ease, background-color 0.12s ease;
+    }
+
+    button:hover,
+    select:hover {
+      color: var(--accent);
+      background: rgba(12, 113, 228, 0.08);
+    }
+
+    button.primary {
+      color: #FFFFFF;
+      background: var(--accent);
+    }
+
+    button.primary:hover {
+      background: var(--accent-deep);
+      color: #FFFFFF;
+    }
+
+    label.toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 400;
+      color: var(--ink-2);
+      cursor: pointer;
+      padding: 6px 8px;
+    }
+
+    label.toggle input {
+      accent-color: var(--accent);
+    }
+
+    /* Passive Telemetry: Zero boxes, zero borders, zero surfaces */
+    .telemetry {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 15;
+      text-align: right;
+      pointer-events: none;
+      background: transparent;
+      border: none;
+      font-size: 11px;
+      font-weight: 300;
+      letter-spacing: 0.02em;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-2);
+      line-height: 1.6;
+    }
+
+    .telemetry strong {
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .telemetry .accent {
+      color: var(--accent);
+      font-weight: 500;
     }
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <h1>Graph Editor</h1>
-      <span class="badge">Native ESM</span>
-    </div>
-    <div class="controls">
-      <button class="primary" id="btn-add-node">+ Add Node</button>
-      <button id="btn-fit">Fit View</button>
-      <button id="btn-center">Center</button>
-      <select id="sel-theme" aria-label="Theme">
-        <option value="dark">Theme: Dark</option>
-        <option value="light">Theme: Light</option>
-      </select>
-      <select id="sel-edge-style" aria-label="Edge Style">
-        <option value="bezier">Edge: Bezier</option>
-        <option value="straight">Edge: Straight</option>
-        <option value="step">Edge: Step</option>
-      </select>
-      <select id="sel-layout" aria-label="Node Layout">
-        <option value="classic">Layout: Classic</option>
-        <option value="modern">Layout: Modern</option>
-      </select>
-      <label class="toggle">
-        <input type="checkbox" id="chk-grid" checked>
-        Grid
-      </label>
-      <label class="toggle">
-        <input type="checkbox" id="chk-types">
-        Strict Port Types
-      </label>
-    </div>
-  </header>
+  <div class="floating-bar">
+    <div class="brand">Graph Editor <span>ESM</span></div>
+    <button class="primary" id="btn-add-node">+ Node</button>
+    <button id="btn-fit">Fit</button>
+    <button id="btn-center">Center</button>
+    <select id="sel-theme" aria-label="Theme">
+      <option value="light">Theme: Light</option>
+      <option value="dark">Theme: Dark</option>
+    </select>
+    <select id="sel-edge-style" aria-label="Edge Style">
+      <option value="bezier">Edge: Bezier</option>
+      <option value="straight">Edge: Straight</option>
+      <option value="step">Edge: Step</option>
+    </select>
+    <select id="sel-layout" aria-label="Node Layout">
+      <option value="classic">Layout: Classic</option>
+      <option value="modern">Layout: Modern</option>
+    </select>
+    <label class="toggle">
+      <input type="checkbox" id="chk-grid" checked>
+      Grid
+    </label>
+    <label class="toggle">
+      <input type="checkbox" id="chk-types">
+      Strict Types
+    </label>
+  </div>
 
-  <div class="workspace">
-    <div class="canvas-wrap">
-      <graph-editor id="editor"></graph-editor>
-    </div>
-    <aside>
-      <h2>Graph Stats</h2>
-      <div class="stats">
-        <div class="stat">
-          <strong id="stat-nodes">0</strong>
-          <span>Nodes</span>
-        </div>
-        <div class="stat">
-          <strong id="stat-edges">0</strong>
-          <span>Edges</span>
-        </div>
-        <div class="stat">
-          <strong id="stat-zoom">100%</strong>
-          <span>Zoom</span>
-        </div>
-      </div>
+  <graph-editor id="editor"></graph-editor>
 
-      <h2>Event Stream</h2>
-      <div class="log" id="event-log"></div>
-    </aside>
+  <div class="telemetry" id="telemetry">
+    <div>NODES <strong id="stat-nodes">0</strong> · EDGES <strong id="stat-edges">0</strong> · ZOOM <strong id="stat-zoom">100%</strong></div>
+    <div class="accent" id="stat-event">READY</div>
   </div>
 
   <script type="module">
     import { GraphEditor } from '../dist/graph-editor.esm.js';
 
     const editor = document.getElementById('editor');
-    const eventLog = document.getElementById('event-log');
+    const statEvent = document.getElementById('stat-event');
     let counter = 1;
 
-    function logEvent(name, detail = '') {
-      const entry = document.createElement('div');
-      entry.className = 'log-entry';
-      const now = new Date().toLocaleTimeString();
-      const time = document.createElement('time');
-      time.textContent = `[${now}]`;
-      entry.appendChild(time);
-      entry.appendChild(document.createTextNode(`${name}${detail ? `: ${detail}` : ''}`));
-      eventLog.prepend(entry);
-    }
-
-    function updateStats() {
+    function updateTelemetry(eventText) {
       document.getElementById('stat-nodes').textContent = String(editor.getNodes().length);
       document.getElementById('stat-edges').textContent = String(editor.getEdges().length);
+      if (eventText) {
+        statEvent.textContent = eventText;
+      }
     }
 
-    // Verify native ESM class registration
-    logEvent('esm-loaded', `GraphEditor instanceof Function = ${typeof GraphEditor === 'function'}`);
+    function applyPageTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      editor.setConfig({ theme });
+    }
 
+    applyPageTheme('light');
     editor.setConfig({
       snapRadius: 30,
-      gridSize: 20,
+      gridSize: 24,
       showGrid: true,
       edgeStyle: 'bezier',
-      theme: 'dark',
       nodeLayout: 'classic',
       enableKeyboardShortcuts: true
     });
 
-    editor.addEventListener('node-added', (e) => {
-      updateStats();
-      logEvent('node-added', e.detail.nodeId);
-    });
-
-    editor.addEventListener('node-removed', (e) => {
-      updateStats();
-      logEvent('node-removed', e.detail.nodeId);
-    });
-
-    editor.addEventListener('edge-added', (e) => {
-      updateStats();
-      logEvent('edge-added', `${e.detail.sourceNodeId} -> ${e.detail.targetNodeId}`);
-    });
-
-    editor.addEventListener('edge-removed', (e) => {
-      updateStats();
-      logEvent('edge-removed', e.detail.edgeId);
-    });
-
+    editor.addEventListener('node-added', (e) => updateTelemetry(`NODE ADDED · ${e.detail.nodeId}`));
+    editor.addEventListener('node-removed', (e) => updateTelemetry(`NODE REMOVED · ${e.detail.nodeId}`));
+    editor.addEventListener('edge-added', (e) => updateTelemetry(`EDGE · ${e.detail.sourceNodeId} -> ${e.detail.targetNodeId}`));
+    editor.addEventListener('edge-removed', () => updateTelemetry('EDGE REMOVED'));
     editor.addEventListener('zoom-changed', (e) => {
       document.getElementById('stat-zoom').textContent = `${Math.round(e.detail.scale * 100)}%`;
     });
 
-    // Seed initial pipeline
+    // Seed clean engineering workflow graph
     const inputNode = editor.addNode({
-      id: 'input-1',
-      title: 'Prompt Input',
-      position: { x: 80, y: 140 },
-      outputs: [{ id: 'text', label: 'Text', type: 'string' }],
-      color: '#3fb950',
-      content: '<div style="padding:0.5rem;font-size:0.8rem;opacity:0.85;">User Query</div>'
-    });
-
-    const llmNode = editor.addNode({
-      id: 'llm-1',
-      title: 'LLM Transform',
-      position: { x: 380, y: 120 },
-      inputs: [
-        { id: 'prompt', label: 'Prompt', type: 'string' },
-        { id: 'temp', label: 'Temp', type: 'number' }
+      id: 'source-01',
+      title: 'Geometry Input',
+      position: { x: 140, y: 240 },
+      outputs: [
+        { id: 'mesh', label: 'Mesh', type: 'geometry' },
+        { id: 'bounds', label: 'Bounds', type: 'vec3' }
       ],
-      outputs: [{ id: 'reply', label: 'Reply', type: 'string' }],
-      color: '#58a6ff',
-      content: '<div style="padding:0.5rem;font-size:0.8rem;opacity:0.85;">Model Node</div>'
+      color: '#0C71E4',
+      content: '<div style="padding:4px 0;font-size:11px;">B-Rep Solid</div>'
     });
 
-    const outputNode = editor.addNode({
-      id: 'output-1',
-      title: 'Response View',
-      position: { x: 700, y: 140 },
-      inputs: [{ id: 'data', label: 'Data', type: 'any' }],
-      color: '#a371f7',
-      content: '<div style="padding:0.5rem;font-size:0.8rem;opacity:0.85;">Rendered Output</div>'
+    const solverNode = editor.addNode({
+      id: 'solver-02',
+      title: 'Thermal Solver',
+      position: { x: 470, y: 210 },
+      inputs: [
+        { id: 'mesh', label: 'Mesh', type: 'geometry' },
+        { id: 'flux', label: 'Flux', type: 'number' }
+      ],
+      outputs: [
+        { id: 'field', label: 'Field', type: 'scalar' },
+        { id: 'max', label: 'Peak T', type: 'number' }
+      ],
+      color: '#0A50A8',
+      content: '<div style="padding:4px 0;font-size:11px;">dt = 0.01s</div>'
+    });
+
+    const viewNode = editor.addNode({
+      id: 'viewer-03',
+      title: 'Viewport Probe',
+      position: { x: 810, y: 240 },
+      inputs: [
+        { id: 'field', label: 'Field', type: 'scalar' },
+        { id: 'bounds', label: 'Bounds', type: 'vec3' }
+      ],
+      color: '#5AA9FF',
+      content: '<div style="padding:4px 0;font-size:11px;">312.4 K</div>'
     });
 
     requestAnimationFrame(() => {
-      editor.addEdge(inputNode.dataset.nodeId, llmNode.dataset.nodeId, 'text', 'prompt');
-      editor.addEdge(llmNode.dataset.nodeId, outputNode.dataset.nodeId, 'reply', 'data');
+      editor.addEdge(inputNode.dataset.nodeId, solverNode.dataset.nodeId, 'mesh', 'mesh');
+      editor.addEdge(solverNode.dataset.nodeId, viewNode.dataset.nodeId, 'field', 'field');
+      editor.addEdge(inputNode.dataset.nodeId, viewNode.dataset.nodeId, 'bounds', 'bounds');
+      updateTelemetry(`ESM READY · ${typeof GraphEditor === 'function' ? 'OK' : 'ERR'}`);
     });
 
-    // Interactive controls
     document.getElementById('btn-add-node').addEventListener('click', () => {
       const center = editor.getCenter();
       editor.addNode({
-        title: `Module ${counter++}`,
+        title: `Stage ${counter++}`,
         position: {
-          x: Math.round(center.x - 100 + (Math.random() - 0.5) * 80),
-          y: Math.round(center.y - 40 + (Math.random() - 0.5) * 80)
+          x: Math.round(center.x - 105 + (Math.random() - 0.5) * 80),
+          y: Math.round(center.y - 45 + (Math.random() - 0.5) * 80)
         },
-        inputs: [{ id: 'in', label: 'In', type: 'string' }],
-        outputs: [{ id: 'out', label: 'Out', type: 'string' }],
-        color: '#f78166'
+        inputs: [{ id: 'in', label: 'In', type: 'any' }],
+        outputs: [{ id: 'out', label: 'Out', type: 'any' }],
+        color: '#0C71E4'
       });
     });
 
@@ -368,28 +294,26 @@
     document.getElementById('btn-center').addEventListener('click', () => editor.centerView());
 
     document.getElementById('sel-theme').addEventListener('change', (e) => {
-      editor.setConfig({ theme: e.target.value });
-      logEvent('config', `theme=${e.target.value}`);
+      applyPageTheme(e.target.value);
+      updateTelemetry(`THEME · ${e.target.value.toUpperCase()}`);
     });
 
     document.getElementById('sel-edge-style').addEventListener('change', (e) => {
       editor.setConfig({ edgeStyle: e.target.value });
-      logEvent('config', `edgeStyle=${e.target.value}`);
+      updateTelemetry(`EDGE · ${e.target.value.toUpperCase()}`);
     });
 
     document.getElementById('sel-layout').addEventListener('change', (e) => {
       editor.setConfig({ nodeLayout: e.target.value });
-      logEvent('config', `nodeLayout=${e.target.value}`);
+      updateTelemetry(`LAYOUT · ${e.target.value.toUpperCase()}`);
     });
 
     document.getElementById('chk-grid').addEventListener('change', (e) => {
       editor.setConfig({ showGrid: e.target.checked });
-      logEvent('config', `showGrid=${e.target.checked}`);
     });
 
     document.getElementById('chk-types').addEventListener('change', (e) => {
       editor.setConfig({ validatePortTypes: e.target.checked });
-      logEvent('config', `validatePortTypes=${e.target.checked}`);
     });
   </script>
 </body>

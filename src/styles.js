@@ -1,6 +1,9 @@
 /**
  * Default shadow DOM stylesheet for GraphEditor.
- * Supports dynamic theming via :host([data-theme="light"]) and layouts via :host([data-layout="modern"]).
+ * Follows the OpenCAD Design System:
+ * - Single typeface family: IBM Plex Mono
+ * - Single accent hue: Cobalt Azure (Hue 212deg: #0C71E4, #0A50A8, #5AA9FF)
+ * - Single unified surface per node with generous negative space and zero nested boxes
  * @returns {string}
  */
 export function getEditorStyles() {
@@ -17,58 +20,70 @@ export function getEditorStyles() {
         overflow: hidden;
         outline: none;
 
-        /* Color scheme (dark default) */
-        --background-color: #222;
-        --grid-color: #333;
-        --node-bg: #111;
-        --node-border: #333;
-        --node-text: #f5f6f8;
-        --node-header-bg: rgba(255, 255, 255, 0.05);
-        --edge-color: #474bff;
+        /* Typography */
+        --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+        font-family: var(--font-mono);
+
+        /* Cobalt Azure Accent (Hue = 212deg, 3 shades only) */
+        --accent: #0C71E4;
+        --accent-deep: #0A50A8;
+        --accent-soft: #5AA9FF;
+
+        /* Dark Mode Surface & Ink (default) */
+        --background-color: #09090B;
+        --grid-color: #1F1F23;
+        --node-bg: #141417;
+        --node-border: rgba(255, 255, 255, 0.08);
+        --node-text: #F4F4F5;
+        --node-text-muted: #A1A1AA;
+        --node-header-bg: transparent;
+        --edge-color: var(--accent);
         --edge-width: 2;
-        --edge-hover-color: #66ff66;
-        --selected-color: #ff6b6b;
-        --selected-width: 3;
-        --port-color: #474bff;
-        --port-size: 1rem;
-        --port-hover-scale: 1.2;
+        --edge-hover-color: var(--accent-soft);
+        --selected-color: var(--accent-soft);
+        --selected-width: 2.5;
+        --port-color: var(--accent);
+        --port-size: 0.75rem;
+        --port-hover-scale: 1.25;
 
         /* Node styling */
-        --node-border-radius: 15px;
-        --node-border-width: 2px;
-        --node-padding: 1rem 0.5rem;
-        --node-gap: 1rem;
-        --node-min-width: 200px;
-        --node-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        --node-border-radius: 10px;
+        --node-border-width: 1px;
+        --node-padding: 0.75rem 0.875rem;
+        --node-gap: 0.75rem;
+        --node-min-width: 210px;
+        --node-shadow: none;
 
-        /* Typography */
-        --node-title-size: 1rem;
-        --node-title-weight: 500;
-        --node-title-max-width: 15ch;
+        /* Typography hierarchy */
+        --node-title-size: 0.75rem;
+        --node-title-weight: 600;
+        --node-title-max-width: 18ch;
 
         /* Port styling */
         --port-border-radius: 50%;
-        --port-shadow: 0 0 8px currentColor;
+        --port-shadow: none;
         --input-port-offset: -50%;
         --output-port-offset: 50%;
 
         /* Edge styling */
-        --edge-temporary-color: #666;
+        --edge-temporary-color: #71717A;
         --edge-temporary-dash: 5, 5;
 
         /* Transition timing */
-        --transition-duration: 0.0s;
+        --transition-duration: 0.12s;
         --transition-timing: ease;
       }
 
       :host([data-theme="light"]) {
-        --background-color: #f8f9fa;
-        --grid-color: #e0e0e0;
-        --node-bg: #ffffff;
-        --node-border: #d0d7de;
-        --node-text: #1f2328;
-        --node-header-bg: rgba(0, 0, 0, 0.04);
-        --node-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+        --background-color: #FFFFFF;
+        --grid-color: #E4E4E7;
+        --node-bg: #F7F7F8;
+        --node-border: rgba(24, 24, 27, 0.08);
+        --node-text: #18181B;
+        --node-text-muted: #52525B;
+        --node-header-bg: transparent;
+        --node-shadow: none;
+        --edge-temporary-color: #A1A1AA;
       }
 
       .graph-editor {
@@ -76,8 +91,9 @@ export function getEditorStyles() {
         height: 100%;
         background-color: var(--background-color);
         position: relative;
-        border-radius: 0.75rem;
+        border-radius: var(--node-border-radius);
         overflow: hidden;
+        font-family: var(--font-mono);
       }
 
       .canvas-container {
@@ -138,7 +154,7 @@ export function getEditorStyles() {
         transform-origin: 0 0;
       }
 
-      /* Node Styles - Engineering Three-Column Layout */
+      /* Node Styles - Single Unified Surface, Zero Nested Boxes */
       .node {
         position: absolute;
         display: flex;
@@ -146,27 +162,27 @@ export function getEditorStyles() {
         min-width: var(--node-min-width);
         user-select: none;
         pointer-events: all;
-        filter: drop-shadow(var(--node-shadow));
         background-color: var(--node-bg);
-        border: var(--node-border-width) solid var(--node-border-color, var(--node-border, transparent));
+        border: var(--node-border-width) solid var(--node-border-color, var(--node-border));
         border-radius: var(--node-border-radius);
-        transition: all var(--transition-duration) var(--transition-timing);
+        transition: border-color var(--transition-duration) var(--transition-timing),
+                    box-shadow var(--transition-duration) var(--transition-timing);
         overflow: hidden;
+        font-family: var(--font-mono);
       }
 
       .node.selected {
-        box-shadow: 0 0 0 2px var(--selected-color);
+        border-color: var(--selected-color);
+        box-shadow: 0 0 0 1px var(--selected-color);
       }
 
-      /* Node Header (Title Bar) */
+      /* Node Header (Title Bar — typographic hierarchy, no nested border box) */
       .node-header {
         display: flex;
         align-items: center;
         width: 100%;
-        padding: 0.5rem 0.75rem;
-        background: var(--node-header-bg, rgba(255, 255, 255, 0.05));
-        border-bottom: 1px solid var(--node-border-color, var(--node-border, rgba(255, 255, 255, 0.1)));
-        border-radius: var(--node-border-radius) var(--node-border-radius) 0 0;
+        padding: 0.625rem 0.875rem 0.375rem;
+        background: var(--node-header-bg);
         cursor: move;
       }
 
@@ -176,22 +192,25 @@ export function getEditorStyles() {
 
       .node-header .title {
         flex: 1;
+        font-family: var(--font-mono);
         font-weight: var(--node-title-weight);
         font-size: var(--node-title-size);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
         color: var(--node-text);
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        text-align: center;
+        text-align: left;
       }
 
-      /* Node Body - Three Column Layout */
+      /* Node Body - Three Column Layout with generous negative space */
       .node-body {
         display: flex;
         flex-direction: row;
-        gap: 0.25rem;
-        padding: 0.25rem;
-        min-height: 2.5rem;
+        gap: 0.5rem;
+        padding: 0.375rem 0.875rem 0.75rem;
+        min-height: 2.25rem;
         align-items: stretch;
       }
 
@@ -200,7 +219,7 @@ export function getEditorStyles() {
         display: flex;
         flex-direction: column;
         justify-content: space-around;
-        gap: var(--port-spacing, 0.75rem);
+        gap: var(--port-spacing, 0.5rem);
         min-width: fit-content;
       }
 
@@ -218,7 +237,7 @@ export function getEditorStyles() {
       .port-row {
         display: flex;
         align-items: center;
-        gap: 0.25rem;
+        gap: 0.45rem;
         position: relative;
       }
 
@@ -232,17 +251,17 @@ export function getEditorStyles() {
 
       /* Port Labels */
       .port-label {
-        text-transform: capitalize;
-        font-size: var(--port-label-size, 0.8rem);
-        color: var(--port-label-color, var(--node-text));
+        font-family: var(--font-mono);
+        font-size: var(--port-label-size, 0.72rem);
+        font-weight: 400;
+        color: var(--port-label-color, var(--node-text-muted));
         white-space: nowrap;
         user-select: none;
-        opacity: 0.9;
-        transition: opacity var(--transition-duration);
+        transition: color var(--transition-duration) var(--transition-timing);
       }
 
       .port-row:hover .port-label {
-        opacity: 1;
+        color: var(--node-text);
       }
 
       .inputs .port-label {
@@ -261,17 +280,19 @@ export function getEditorStyles() {
         background: var(--port-color);
         cursor: crosshair;
         flex-shrink: 0;
-        transition: all var(--transition-duration) var(--transition-timing);
+        transition: transform var(--transition-duration) var(--transition-timing),
+                    background-color var(--transition-duration) var(--transition-timing);
         position: relative;
         z-index: 10;
       }
 
       .port:hover {
         transform: scale(var(--port-hover-scale));
+        background: var(--accent-soft);
       }
 
       .port.connecting {
-        background: var(--port-color);
+        background: var(--accent-deep);
       }
 
       .port.hover {
@@ -284,7 +305,7 @@ export function getEditorStyles() {
         flex: 1;
         display: flex;
         flex-direction: column;
-        min-width: 100px;
+        min-width: 84px;
         overflow: hidden;
         align-self: stretch;
       }
@@ -293,27 +314,30 @@ export function getEditorStyles() {
         flex: 1;
         display: flex;
         flex-direction: column;
-        color: var(--node-text);
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        font-variant-numeric: tabular-nums;
+        color: var(--node-text-muted);
       }
 
       .display:empty {
         min-height: 0;
       }
 
-      /* Modern Layout Styles (aligned with .node-header / .node-body / .ports-column DOM) */
+      /* Modern Layout Styles */
       :host([data-layout="modern"]) .node {
         min-width: 190px;
         overflow: visible;
       }
 
       :host([data-layout="modern"]) .node-header {
-        background: rgba(0, 0, 0, 0.25);
-        padding: 0.65rem 1rem;
+        padding: 0.65rem 1rem 0.4rem;
       }
 
       :host([data-layout="modern"]) .node-header .title {
         font-weight: 600;
-        letter-spacing: 0.02em;
+        letter-spacing: 0.05em;
+        text-align: center;
       }
 
       :host([data-layout="modern"]) .node-body {
@@ -327,7 +351,7 @@ export function getEditorStyles() {
       :host([data-layout="modern"]) .display-column {
         grid-column: 1 / -1;
         grid-row: 1;
-        padding: 0 0.75rem;
+        padding: 0 0.875rem;
         min-width: 0;
       }
 
@@ -371,6 +395,11 @@ export function getEditorStyles() {
         stroke: var(--edge-color);
         stroke-width: var(--edge-width);
         cursor: pointer;
+        transition: stroke var(--transition-duration) var(--transition-timing);
+      }
+
+      .edge:hover {
+        stroke: var(--edge-hover-color);
       }
 
       .edge.temporary {
@@ -386,8 +415,8 @@ export function getEditorStyles() {
 
       ::slotted([slot="toolbar"]) {
         position: absolute;
-        top: 1rem;
-        left: 1rem;
+        top: 1.25rem;
+        left: 1.25rem;
         z-index: 1000;
       }
 

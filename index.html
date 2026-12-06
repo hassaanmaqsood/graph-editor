@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Graph Editor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+      --accent: #0C71E4;
+      --accent-deep: #0A50A8;
+      --accent-soft: #5AA9FF;
+      --bg: #FFFFFF;
+      --surface-rgb: 247, 247, 248;
+      --ink: #18181B;
+      --ink-2: #52525B;
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #09090B;
+      --surface-rgb: 20, 20, 23;
+      --ink: #F4F4F5;
+      --ink-2: #A1A1AA;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: var(--font-mono);
+      background: var(--bg);
+      color: var(--ink);
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    graph-editor {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .floating-bar {
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: rgba(var(--surface-rgb), 0.86);
+      backdrop-filter: blur(12px);
+      border-radius: 10px;
+    }
+
+    .brand {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink);
+      padding-right: 8px;
+    }
+
+    .brand span {
+      color: var(--accent);
+    }
+
+    a.nav-link,
+    button,
+    select {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: color 0.12s ease, background-color 0.12s ease;
+    }
+
+    a.nav-link:hover,
+    button:hover,
+    select:hover {
+      color: var(--accent);
+      background: rgba(12, 113, 228, 0.08);
+    }
+
+    button.primary {
+      color: #FFFFFF;
+      background: var(--accent);
+    }
+
+    button.primary:hover {
+      background: var(--accent-deep);
+      color: #FFFFFF;
+    }
+
+    .telemetry {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 15;
+      text-align: right;
+      pointer-events: none;
+      background: transparent;
+      border: none;
+      font-size: 11px;
+      font-weight: 300;
+      letter-spacing: 0.02em;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-2);
+      line-height: 1.6;
+    }
+
+    .telemetry strong {
+      font-weight: 500;
+      color: var(--ink);
+    }
+  </style>
+</head>
+<body>
+  <div class="floating-bar">
+    <div class="brand">Graph Editor <span>Web Component</span></div>
+    <button class="primary" id="btn-add">+ Node</button>
+    <button id="btn-fit">Fit</button>
+    <select id="sel-theme" aria-label="Theme">
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
+    <a class="nav-link" href="demos/esm-demo.html">ESM Demo</a>
+    <a class="nav-link" href="demos/keyboard-zoom-demo.html">Keyboard &amp; Zoom</a>
+    <a class="nav-link" href="demos/stylesheet-methods-demo.html">Themes</a>
+  </div>
+
+  <graph-editor id="editor"></graph-editor>
+
+  <div class="telemetry">
+    <div>NODES <strong id="stat-nodes">0</strong> · EDGES <strong id="stat-edges">0</strong> · ZOOM <strong id="stat-zoom">100%</strong></div>
+    <div>DRAG PORTS TO CONNECT · SCROLL TO ZOOM</div>
+  </div>
+
+  <script type="module">
+    import './dist/graph-editor.esm.js';
+
+    const editor = document.getElementById('editor');
+    let count = 1;
+
+    function updateStats() {
+      document.getElementById('stat-nodes').textContent = String(editor.getNodes().length);
+      document.getElementById('stat-edges').textContent = String(editor.getEdges().length);
+    }
+
+    document.documentElement.setAttribute('data-theme', 'light');
+    editor.setConfig({
+      theme: 'light',
+      gridSize: 24,
+      showGrid: true,
+      edgeStyle: 'bezier',
+      enableKeyboardShortcuts: true
+    });
+
+    editor.addEventListener('node-added', updateStats);
+    editor.addEventListener('node-removed', updateStats);
+    editor.addEventListener('edge-added', updateStats);
+    editor.addEventListener('edge-removed', updateStats);
+    editor.addEventListener('zoom-changed', (e) => {
+      document.getElementById('stat-zoom').textContent = `${Math.round(e.detail.scale * 100)}%`;
+    });
+
+    const n1 = editor.addNode({
+      id: 'n1',
+      title: 'Input',
+      position: { x: 160, y: 250 },
+      outputs: [{ id: 'out', label: 'Signal', type: 'number' }],
+      color: '#0C71E4'
+    });
+
+    const n2 = editor.addNode({
+      id: 'n2',
+      title: 'Transform',
+      position: { x: 470, y: 220 },
+      inputs: [{ id: 'in', label: 'Signal', type: 'number' }],
+      outputs: [{ id: 'out', label: 'Result', type: 'number' }],
+      color: '#0A50A8',
+      content: '<div style="padding:4px 0;font-size:11px;">f(x) = 2x</div>'
+    });
+
+    const n3 = editor.addNode({
+      id: 'n3',
+      title: 'Output',
+      position: { x: 780, y: 250 },
+      inputs: [{ id: 'in', label: 'Result', type: 'number' }],
+      color: '#5AA9FF'
+    });
+
+    requestAnimationFrame(() => {
+      editor.addEdge(n1.dataset.nodeId, n2.dataset.nodeId, 'out', 'in');
+      editor.addEdge(n2.dataset.nodeId, n3.dataset.nodeId, 'out', 'in');
+      updateStats();
+    });
+
+    document.getElementById('btn-add').addEventListener('click', () => {
+      const center = editor.getCenter();
+      editor.addNode({
+        title: `Node ${count++}`,
+        position: { x: Math.round(center.x - 105), y: Math.round(center.y - 45) },
+        inputs: [{ id: 'in', label: 'In', type: 'any' }],
+        outputs: [{ id: 'out', label: 'Out', type: 'any' }],
+        color: '#0C71E4'
+      });
+    });
+
+    document.getElementById('btn-fit').addEventListener('click', () => editor.fitToView());
+    document.getElementById('sel-theme').addEventListener('change', (e) => {
+      document.documentElement.setAttribute('data-theme', e.target.value);
+      editor.setConfig({ theme: e.target.value });
+    });
+  </script>
+</body>
+</html>
