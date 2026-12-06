@@ -7,10 +7,66 @@ export interface Point {
   y: number;
 }
 
+export type PortInputKind =
+  | 'text'
+  | 'number'
+  | 'range'
+  | 'slider'
+  | 'checkbox'
+  | 'color'
+  | 'file'
+  | 'media'
+  | 'camera'
+  | 'image'
+  | 'video'
+  | 'audio'
+  | 'date'
+  | 'time'
+  | 'datetime-local'
+  | 'email'
+  | 'url'
+  | 'password'
+  | 'search'
+  | 'tel'
+  | 'select'
+  | 'textarea';
+
+export interface PortInputConfig {
+  type?: PortInputKind | string;
+  value?: unknown;
+  defaultValue?: unknown;
+  placeholder?: string;
+  min?: number | string;
+  max?: number | string;
+  step?: number | string;
+  accept?: string;
+  capture?: string | boolean;
+  multiple?: boolean;
+  rows?: number;
+  options?: Array<string | { label: string; value: string }>;
+  disabled?: boolean;
+  readonly?: boolean;
+  attributes?: Record<string, string | number | boolean>;
+}
+
 export interface PortDefinition {
   id: string;
   label?: string;
   type?: string;
+  input?: boolean | PortInputKind | PortInputConfig;
+  inputType?: PortInputKind | string;
+  value?: unknown;
+  defaultValue?: unknown;
+  placeholder?: string;
+  accept?: string;
+  capture?: string | boolean;
+  multiple?: boolean;
+  min?: number | string;
+  max?: number | string;
+  step?: number | string;
+  options?: Array<string | { label: string; value: string }>;
+  disabled?: boolean;
+  readonly?: boolean;
 }
 
 export interface NodeData {
@@ -38,6 +94,8 @@ export interface GraphEditorConfig {
   nodeLayout?: NodeLayout;
   validatePortTypes?: boolean;
   allowUnsafeHTML?: boolean;
+  enablePortInputs?: boolean;
+  disableConnectedPortInputs?: boolean;
 }
 
 export interface NodeRecord {
@@ -83,6 +141,10 @@ export class GraphEditor extends HTMLElement {
   getNodeData(nodeId: string): (NodeData & { position: Point }) | null;
   updateNodeContent(nodeId: string, content: string): void;
   updateNodeTitle(nodeId: string, title: string): void;
+
+  isPortConnected(nodeId: string, portId: string): boolean;
+  getPortValue(nodeId: string, portId: string): unknown;
+  setPortValue(nodeId: string, portId: string, value: unknown): void;
 
   addEdge(
     sourceNodeId: string,

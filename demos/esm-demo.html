@@ -224,55 +224,57 @@
     editor.addEventListener('node-removed', (e) => updateTelemetry(`NODE REMOVED · ${e.detail.nodeId}`));
     editor.addEventListener('edge-added', (e) => updateTelemetry(`EDGE · ${e.detail.sourceNodeId} -> ${e.detail.targetNodeId}`));
     editor.addEventListener('edge-removed', () => updateTelemetry('EDGE REMOVED'));
+    editor.addEventListener('port-input-change', (e) => {
+      const displayVal = Array.isArray(e.detail.value)
+        ? `${e.detail.value.length} file(s)`
+        : String(e.detail.value);
+      updateTelemetry(`INPUT ${e.detail.nodeId}.${e.detail.portId} = ${displayVal}`);
+    });
     editor.addEventListener('zoom-changed', (e) => {
       document.getElementById('stat-zoom').textContent = `${Math.round(e.detail.scale * 100)}%`;
     });
 
-    // Seed clean engineering workflow graph
-    const inputNode = editor.addNode({
-      id: 'source-01',
-      title: 'Geometry Input',
-      position: { x: 140, y: 240 },
-      outputs: [
-        { id: 'mesh', label: 'Mesh', type: 'geometry' },
-        { id: 'bounds', label: 'Bounds', type: 'vec3' }
-      ],
+    // Seed clean engineering workflow graph with variable node + inline port inputs
+    const variableNode = editor.addNode({
+      id: 'var-01',
+      title: 'Variable · Mesh',
+      position: { x: 80, y: 220 },
+      outputs: [{ id: 'mesh', label: 'Mesh', type: 'geometry' }],
       color: '#0C71E4',
-      content: '<div style="padding:4px 0;font-size:11px;">B-Rep Solid</div>'
+      content: '<div style="padding:4px 0;font-size:11px;">Connected disables target input</div>'
     });
 
     const solverNode = editor.addNode({
       id: 'solver-02',
       title: 'Thermal Solver',
-      position: { x: 470, y: 210 },
+      position: { x: 420, y: 180 },
       inputs: [
-        { id: 'mesh', label: 'Mesh', type: 'geometry' },
-        { id: 'flux', label: 'Flux', type: 'number' }
+        { id: 'mesh', label: 'Mesh', type: 'geometry', input: { type: 'text', value: 'cube.stl' } },
+        { id: 'flux', label: 'Flux', type: 'number', input: { type: 'number', value: 120, min: 0, step: 5 } },
+        { id: 'label', label: 'Tag', type: 'text', input: { type: 'text', placeholder: 'run-id' } },
+        { id: 'capture', label: 'Ref', type: 'file', input: { type: 'camera' } }
       ],
       outputs: [
-        { id: 'field', label: 'Field', type: 'scalar' },
-        { id: 'max', label: 'Peak T', type: 'number' }
+        { id: 'field', label: 'Field', type: 'scalar' }
       ],
-      color: '#0A50A8',
-      content: '<div style="padding:4px 0;font-size:11px;">dt = 0.01s</div>'
+      color: '#0A50A8'
     });
 
     const viewNode = editor.addNode({
       id: 'viewer-03',
       title: 'Viewport Probe',
-      position: { x: 810, y: 240 },
+      position: { x: 840, y: 220 },
       inputs: [
-        { id: 'field', label: 'Field', type: 'scalar' },
-        { id: 'bounds', label: 'Bounds', type: 'vec3' }
+        { id: 'field', label: 'Field', type: 'scalar' }
       ],
       color: '#5AA9FF',
       content: '<div style="padding:4px 0;font-size:11px;">312.4 K</div>'
     });
 
     requestAnimationFrame(() => {
-      editor.addEdge(inputNode.dataset.nodeId, solverNode.dataset.nodeId, 'mesh', 'mesh');
+      // Connecting var-01.mesh -> solver-02.mesh automatically disables the solver's inline Mesh text input
+      editor.addEdge(variableNode.dataset.nodeId, solverNode.dataset.nodeId, 'mesh', 'mesh');
       editor.addEdge(solverNode.dataset.nodeId, viewNode.dataset.nodeId, 'field', 'field');
-      editor.addEdge(inputNode.dataset.nodeId, viewNode.dataset.nodeId, 'bounds', 'bounds');
       updateTelemetry(`ESM READY · ${typeof GraphEditor === 'function' ? 'OK' : 'ERR'}`);
     });
 

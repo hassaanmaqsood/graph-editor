@@ -87,6 +87,25 @@ Add the `graph-editor` element to your HTML page. Set its width and height in CS
 </html>
 ```
 
+## Input Port Controls
+
+Configure each input port to show an inline control (`text`, `number`, `range`, `checkbox`, `color`, `file`, `media`, `camera`, `video`, `audio`, `select`, `textarea`, and standard HTML input types).
+
+When an edge connects an upstream node to that port, the editor disables the inline input control. When the edge disconnects, the editor enables the input control again.
+
+```javascript
+editor.addNode({
+  id: 'filter-1',
+  title: 'Filter',
+  position: { x: 320, y: 160 },
+  inputs: [
+    { id: 'name', label: 'Name', type: 'text', input: { type: 'text', placeholder: 'Enter name' } },
+    { id: 'gain', label: 'Gain', type: 'number', input: { type: 'number', value: 1.5, step: 0.1 } },
+    { id: 'photo', label: 'Photo', type: 'file', input: { type: 'camera' } }
+  ]
+});
+```
+
 ## Configuration
 
 Call `editor.setConfig(options)` to change editor settings:
@@ -104,6 +123,8 @@ Call `editor.setConfig(options)` to change editor settings:
 - `enableKeyboardShortcuts`: Enables or disables keyboard controls. Default is `true`.
 - `validatePortTypes`: Rejects edges between mismatched port types when `true`. Default is `false`.
 - `allowUnsafeHTML`: Disables HTML sanitization for node content when `true`. Default is `false`.
+- `enablePortInputs`: Shows inline controls on configured input ports when `true`. Default is `true`.
+- `disableConnectedPortInputs`: Disables inline input controls when an edge connects to the port. Default is `true`.
 
 ## Public Methods
 
@@ -114,6 +135,9 @@ Call `editor.setConfig(options)` to change editor settings:
 - `getNodeData(nodeId)`: Returns the data and position for one node.
 - `updateNodeTitle(nodeId, title)`: Updates the title text of a node.
 - `updateNodeContent(nodeId, html)`: Updates the display HTML of a node.
+- `isPortConnected(nodeId, portId)`: Returns `true` if an incoming edge connects to the port.
+- `getPortValue(nodeId, portId)`: Returns the current value of an input port.
+- `setPortValue(nodeId, portId, value)`: Sets the value of an input port and updates its control.
 - `addEdge(sourceId, targetId, sourcePort, targetPort)`: Connects two ports and returns the edge data.
 - `removeEdge(edgeId)`: Removes an edge by ID.
 - `getEdges()`: Returns an array of all edge records.
@@ -139,6 +163,7 @@ Listen for standard `CustomEvent` notifications on the `graph-editor` element:
 - `node-moved`: Fires when a node drag operation ends.
 - `edge-added`: Fires when an edge is created.
 - `edge-removed`: Fires when an edge is removed.
+- `port-input-change`: Fires when an inline port input value changes.
 - `selection-changed`: Fires when selection changes.
 - `zoom-changed`: Fires when zoom scale changes.
 

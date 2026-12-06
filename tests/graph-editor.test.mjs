@@ -138,15 +138,30 @@ function createMockDOM() {
     }
 
     matches(selector) {
-      const portAttr = selector.match(/^\[data-port-id="(.+)"\]$/);
-      if (portAttr) {
-        return this.dataset.portId === portAttr[1];
+      let rest = selector.trim();
+      const attrMatches = [...rest.matchAll(/\[([^=\]]+)=["']([^"']*)["']\]/g)];
+      rest = rest.replace(/\[[^\]]+\]/g, '');
+
+      for (const m of attrMatches) {
+        const attrName = m[1];
+        const expected = m[2];
+        if (attrName.startsWith('data-')) {
+          const camel = attrName
+            .slice(5)
+            .replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+          if (String(this.dataset[camel] ?? '') !== expected) return false;
+        } else if (this.getAttribute(attrName) !== expected) {
+          return false;
+        }
       }
-      if (selector.startsWith('.')) {
-        const parts = selector.slice(1).split('.');
-        return parts.every((p) => this.classList.contains(p));
+
+      if (rest) {
+        if (!rest.startsWith('.')) return false;
+        const parts = rest.slice(1).split('.').filter(Boolean);
+        if (!parts.every((p) => this.classList.contains(p))) return false;
       }
-      return false;
+
+      return attrMatches.length > 0 || rest.length > 0;
     }
 
     querySelector(selector) {
@@ -453,6 +468,120 @@ test('Mobile two-finger pinch zoom and touchpad wheel zoom', async () => {
     preventDefault() {}
   });
   assert.ok(editor.scale < scaleAfterIn, 'positive ctrlKey deltaY should zoom out smoothly');
+
+  editor.disconnectedCallback();
+});
+
+test('Configurable input ports (text, number, file, media capture) and connection-based disabling', async () => {
+  const { MockHTMLElement, mockDocument } = createMockDOM();
+  globalThis.HTMLElement = MockHTMLElement;
+  globalThis.document = mockDocument;
+  globalThis.CustomEvent = class CustomEvent {
+    constructor(type, opts = {}) {
+      this.type = type;
+      this.detail = opts.detail;
+    }
+  };
+
+  const { GraphEditor } = await import(`../src/graph-editor.js?inputs=${Date.now()}`);
+  const editor = new GraphEditor();
+  editor.connectedCallback();
+
+  const varNode = editor.addNode({
+    id: 'var-node',
+    title: 'Variable',
+    position: { x: 20, y: 20 },
+    outputs: [{ id: 'val', label: 'Value', type: 'number' }]
+  });
+
+  const targetNode = editor.addNode({
+    id: 'target-node',
+    title: 'Target',
+    position: { x: 300, y: 20 },
+    inputs: [
+      { id: 'num', label: 'Gain', type: 'number', input: { type: 'number', value: 10, min: 0, step: 0.5 } },
+      { id: 'txt', label: 'Name', type: 'text', input: true, placeholder: 'label' },
+      { id: 'flag', label: 'Active', type: 'boolean', input: { type: 'checkbox', value: true } },
+      { id: 'mode', label: 'Mode', input: { type: 'select', options: ['fast', 'exact'], value: 'exact' } },
+      { id: 'doc', label: 'File', input: { type: 'file', accept: '.json', multiple: true } },
+      { id: 'cam', label: 'Camera', input: { type: 'camera' } },
+      { id: 'locked', label: 'Locked', input: { type: 'text', value: 'fixed', disabled: true } },
+      { id: 'plain', label: 'Plain', type: 'any' }
+    ]
+  });
+
+  // Dedicated DOM parts exist on port socket and inline control
+  const numPort = targetNode.querySelector('.port.input[data-port-id="num"]');
+  const numInput = targetNode.querySelector('[data-port-input="num"]');
+  const txtInput = targetNode.querySelector('[data-port-input="txt"]');
+  const flagInput = targetNode.querySelector('[data-port-input="flag"]');
+  const modeInput = targetNode.querySelector('[data-port-input="mode"]');
+  const docInput = targetNode.querySelector('[data-port-input="doc"]');
+  const camInput = targetNode.querySelector('[data-port-input="cam"]');
+  const lockedInput = targetNode.querySelector('[data-port-input="locked"]');
+  const plainInput = targetNode.querySelector('[data-port-input="plain"]');
+
+  assert.equal(numPort.getAttribute('part'), 'port input-port');
+  assert.equal(numInput.getAttribute('part'), 'port-input');
+  assert.equal(numInput.getAttribute('type'), 'number');
+  assert.equal(numInput.value, '10');
+  assert.equal(txtInput.getAttribute('type'), 'text');
+  assert.equal(flagInput.checked, true);
+  assert.equal(modeInput.tagName, 'SELECT');
+  assert.equal(modeInput.value, 'exact');
+  assert.equal(docInput.getAttribute('type'), 'file');
+  assert.equal(docInput.getAttribute('accept'), '.json');
+  assert.equal(docInput.multiple, true);
+  assert.equal(camInput.getAttribute('type'), 'file');
+  assert.equal(camInput.getAttribute('accept'), 'image/*');
+  assert.equal(camInput.getAttribute('capture'), 'environment');
+  assert.equal(lockedInput.disabled, true);
+  assert.equal(plainInput, null);
+
+  // User input updates port value and emits port-input-change
+  let lastChange = null;
+  editor.addEventListener('port-input-change', (e) => {
+    lastChange = e.detail;
+  });
+  numInput.value = '42.5';
+  numInput.dispatchEvent({ type: 'input' });
+  assert.equal(lastChange.nodeId, 'target-node');
+  assert.equal(lastChange.portId, 'num');
+  assert.equal(lastChange.value, 42.5);
+  assert.equal(editor.getPortValue('target-node', 'num'), 42.5);
+
+  // Export preserves port input value
+  const exported = editor.exportGraph();
+  const exportedTarget = exported.nodes.find((n) => n.id === 'target-node');
+  assert.equal(exportedTarget.inputs.find((p) => p.id === 'num').value, 42.5);
+
+  // Connecting variable node disables the target inline input
+  assert.equal(numInput.disabled, undefined);
+  assert.equal(editor.isPortConnected('target-node', 'num'), false);
+
+  editor.addEdge('var-node', 'target-node', 'val', 'num');
+  assert.equal(editor.isPortConnected('target-node', 'num'), true);
+  assert.equal(numInput.disabled, true);
+  assert.equal(numPort.classList.contains('connected'), true);
+  assert.equal(numInput.getAttribute('aria-disabled'), 'true');
+
+  // Disabling the auto-disable flag keeps connected input editable, re-enabling disables it again
+  editor.setConfig({ disableConnectedPortInputs: false });
+  assert.equal(numInput.disabled, false);
+  assert.equal(lockedInput.disabled, true);
+  editor.setConfig({ disableConnectedPortInputs: true });
+  assert.equal(numInput.disabled, true);
+
+  // Removing variable node removes the edge and re-enables the input
+  editor.removeNode(varNode.dataset.nodeId);
+  assert.equal(editor.isPortConnected('target-node', 'num'), false);
+  assert.equal(numInput.disabled, false);
+  assert.equal(numPort.classList.contains('connected'), false);
+
+  // setPortValue updates both data and DOM control
+  editor.setPortValue('target-node', 'num', 99);
+  assert.equal(editor.getPortValue('target-node', 'num'), 99);
+  assert.equal(numInput.value, '99');
 
   editor.disconnectedCallback();
 });

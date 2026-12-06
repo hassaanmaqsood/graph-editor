@@ -289,7 +289,8 @@ function getEditorStyles() {
         cursor: crosshair;
         flex-shrink: 0;
         transition: transform var(--transition-duration) var(--transition-timing),
-                    background-color var(--transition-duration) var(--transition-timing);
+                    background-color var(--transition-duration) var(--transition-timing),
+                    box-shadow var(--transition-duration) var(--transition-timing);
         position: relative;
         z-index: 10;
       }
@@ -308,12 +309,102 @@ function getEditorStyles() {
         transform: scale(var(--port-hover-scale));
       }
 
+      .port.connected {
+        box-shadow: 0 0 0 2px var(--node-bg), 0 0 0 3.5px var(--accent-soft);
+      }
+
+      /* Inline Port Inputs */
+      .port-input {
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        color: var(--node-text);
+        background: var(--background-color);
+        border: 1px solid var(--node-border);
+        border-radius: 6px;
+        padding: 0.22rem 0.45rem;
+        min-width: 96px;
+        max-width: 150px;
+        outline: none;
+        transition: border-color var(--transition-duration) var(--transition-timing),
+                    opacity var(--transition-duration) var(--transition-timing);
+      }
+
+      .port-input:focus {
+        border-color: var(--accent);
+      }
+
+      .port-input[type="checkbox"] {
+        min-width: 0;
+        width: 14px;
+        height: 14px;
+        padding: 0;
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+
+      .port-input[type="color"] {
+        min-width: 34px;
+        width: 34px;
+        height: 22px;
+        padding: 1px;
+        cursor: pointer;
+      }
+
+      .port-input[type="range"] {
+        min-width: 90px;
+        padding: 0;
+        border: none;
+        background: transparent;
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+
+      .port-input[type="file"] {
+        max-width: 205px;
+        padding: 0.16rem 0.35rem;
+        font-size: 0.65rem;
+        cursor: pointer;
+      }
+
+      .port-input[type="file"]::file-selector-button {
+        font-family: var(--font-mono);
+        font-size: 0.65rem;
+        font-weight: 500;
+        color: #ffffff;
+        background: var(--accent);
+        border: none;
+        border-radius: 4px;
+        padding: 0.15rem 0.4rem;
+        margin-right: 0.35rem;
+        cursor: pointer;
+      }
+
+      textarea.port-input {
+        min-width: 130px;
+        resize: vertical;
+        line-height: 1.35;
+      }
+
+      .port-row.connected .port-input,
+      .port-input:disabled {
+        opacity: 0.42;
+        cursor: not-allowed;
+        border-style: dashed;
+      }
+
+      .port-row.connected .port-input[type="file"]::file-selector-button {
+        background: var(--node-text-muted);
+        cursor: not-allowed;
+      }
+
       /* Display Column (Middle) */
       .display-column {
         flex: 1;
         display: flex;
         flex-direction: column;
-        min-width: 84px;
+        min-width: 24px;
         overflow: hidden;
         align-self: stretch;
       }
@@ -585,7 +676,9 @@ class GraphEditor extends BaseHTMLElement {
       enableKeyboardShortcuts: true,
       nodeLayout: 'classic', // 'classic' | 'modern'
       validatePortTypes: false,
-      allowUnsafeHTML: false
+      allowUnsafeHTML: false,
+      enablePortInputs: true,
+      disableConnectedPortInputs: true
     };
   }
 
@@ -1288,8 +1381,8 @@ class GraphEditor extends BaseHTMLElement {
       id: nodeId,
       title: nodeData.title ?? 'Node',
       position: { x: position.x, y: position.y },
-      inputs: Array.isArray(nodeData.inputs) ? nodeData.inputs : [],
-      outputs: Array.isArray(nodeData.outputs) ? nodeData.outputs : []
+      inputs: Array.isArray(nodeData.inputs) ? nodeData.inputs.map((p) => ({ ...p })) : [],
+      outputs: Array.isArray(nodeData.outputs) ? nodeData.outputs.map((p) => ({ ...p })) : []
     };
 
     const nodeElement = this.createNodeElement(nodeId, storedData);
@@ -1317,6 +1410,7 @@ class GraphEditor extends BaseHTMLElement {
   createNodeElement(nodeId, data) {
     const node = document.createElement('div');
     node.className = 'node';
+    node.setAttribute('part', 'node');
     node.dataset.nodeId = nodeId;
     node.style.left = `${data.position.x}px`;
     node.style.top = `${data.position.y}px`;
@@ -1328,6 +1422,7 @@ class GraphEditor extends BaseHTMLElement {
     // Header (safe textContent — no innerHTML XSS)
     const header = document.createElement('div');
     header.className = 'node-header';
+    header.setAttribute('part', 'node-header');
 
     const titleEl = document.createElement('div');
     titleEl.className = 'title';
@@ -1337,12 +1432,13 @@ class GraphEditor extends BaseHTMLElement {
     // Body
     const body = document.createElement('div');
     body.className = 'node-body';
+    body.setAttribute('part', 'node-body');
 
     // Inputs column
     const inputsCol = document.createElement('div');
     inputsCol.className = 'ports-column inputs';
     for (const input of data.inputs || []) {
-      inputsCol.appendChild(this._createPortRow(input, 'input'));
+      inputsCol.appendChild(this._createPortRow(input, 'input', nodeId));
     }
 
     // Display column
@@ -1350,6 +1446,7 @@ class GraphEditor extends BaseHTMLElement {
     displayCol.className = 'display-column';
     const displayEl = document.createElement('div');
     displayEl.className = 'display';
+    displayEl.setAttribute('part', 'node-display');
     if (data.content) {
       displayEl.innerHTML = this.config.allowUnsafeHTML
         ? String(data.content)
@@ -1361,7 +1458,7 @@ class GraphEditor extends BaseHTMLElement {
     const outputsCol = document.createElement('div');
     outputsCol.className = 'ports-column outputs';
     for (const output of data.outputs || []) {
-      outputsCol.appendChild(this._createPortRow(output, 'output'));
+      outputsCol.appendChild(this._createPortRow(output, 'output', nodeId));
     }
 
     body.appendChild(inputsCol);
@@ -1375,12 +1472,242 @@ class GraphEditor extends BaseHTMLElement {
     return node;
   }
 
-  _createPortRow(portData, direction) {
+  _resolvePortInputConfig(portData) {
+    const raw = portData.input ?? portData.inputType;
+    if (raw === undefined || raw === null || raw === false) {
+      return null;
+    }
+
+    const base = typeof raw === 'object' ? { ...raw } : {};
+    let kind = typeof raw === 'string' ? raw : base.type;
+
+    if (!kind) {
+      const pType = String(portData.type || 'text').toLowerCase();
+      if (pType === 'number' || pType === 'int' || pType === 'float') kind = 'number';
+      else if (pType === 'boolean' || pType === 'bool' || pType === 'checkbox') kind = 'checkbox';
+      else if (
+        [
+          'text',
+          'range',
+          'color',
+          'file',
+          'media',
+          'camera',
+          'image',
+          'video',
+          'audio',
+          'date',
+          'time',
+          'datetime-local',
+          'email',
+          'url',
+          'password',
+          'search',
+          'tel',
+          'select',
+          'textarea'
+        ].includes(pType)
+      ) {
+        kind = pType;
+      } else {
+        kind = 'text';
+      }
+    }
+
+    kind = String(kind).toLowerCase();
+
+    // Media capture & file presets
+    let elementTag = 'input';
+    let htmlType = kind;
+    let accept = base.accept ?? portData.accept;
+    let capture = base.capture ?? portData.capture;
+
+    if (kind === 'select' || kind === 'textarea') {
+      elementTag = kind;
+    } else if (kind === 'slider') {
+      htmlType = 'range';
+    } else if (kind === 'media') {
+      htmlType = 'file';
+      if (accept === undefined) accept = 'image/*,video/*,audio/*';
+      if (capture === undefined) capture = 'environment';
+    } else if (kind === 'camera' || kind === 'image') {
+      htmlType = 'file';
+      if (accept === undefined) accept = 'image/*';
+      if (capture === undefined) capture = 'environment';
+    } else if (kind === 'video') {
+      htmlType = 'file';
+      if (accept === undefined) accept = 'video/*';
+      if (capture === undefined) capture = 'environment';
+    } else if (kind === 'audio') {
+      htmlType = 'file';
+      if (accept === undefined) accept = 'audio/*';
+      if (capture === undefined) capture = 'user';
+    }
+
+    return {
+      ...base,
+      kind,
+      elementTag,
+      htmlType,
+      accept,
+      capture,
+      value: base.value !== undefined ? base.value : portData.value !== undefined ? portData.value : base.defaultValue ?? portData.defaultValue,
+      placeholder: base.placeholder ?? portData.placeholder,
+      min: base.min ?? portData.min,
+      max: base.max ?? portData.max,
+      step: base.step ?? portData.step,
+      multiple: base.multiple ?? portData.multiple,
+      rows: base.rows ?? portData.rows,
+      options: base.options ?? portData.options,
+      disabled: Boolean(base.disabled ?? portData.disabled),
+      readonly: Boolean(base.readonly ?? portData.readonly),
+      attributes: base.attributes || portData.attributes
+    };
+  }
+
+  _createPortInputControl(nodeId, portData, labelText) {
+    if (!this.config.enablePortInputs) return null;
+    const cfg = this._resolvePortInputConfig(portData);
+    if (!cfg) return null;
+
+    let control;
+    if (cfg.elementTag === 'select') {
+      control = document.createElement('select');
+      const options = Array.isArray(cfg.options) ? cfg.options : [];
+      for (const opt of options) {
+        const optionEl = document.createElement('option');
+        if (opt && typeof opt === 'object') {
+          optionEl.value = String(opt.value ?? opt.label ?? '');
+          optionEl.textContent = String(opt.label ?? opt.value ?? '');
+        } else {
+          optionEl.value = String(opt ?? '');
+          optionEl.textContent = String(opt ?? '');
+        }
+        control.appendChild(optionEl);
+      }
+      if (cfg.value !== undefined) {
+        control.value = String(cfg.value);
+      }
+    } else if (cfg.elementTag === 'textarea') {
+      control = document.createElement('textarea');
+      if (cfg.rows != null) control.setAttribute('rows', String(cfg.rows));
+      if (cfg.placeholder != null) control.setAttribute('placeholder', String(cfg.placeholder));
+      if (cfg.value !== undefined) control.value = String(cfg.value);
+    } else {
+      control = document.createElement('input');
+      control.type = cfg.htmlType;
+      control.setAttribute('type', cfg.htmlType);
+
+      if (cfg.placeholder != null) control.setAttribute('placeholder', String(cfg.placeholder));
+      if (cfg.min != null) control.setAttribute('min', String(cfg.min));
+      if (cfg.max != null) control.setAttribute('max', String(cfg.max));
+      if (cfg.step != null) control.setAttribute('step', String(cfg.step));
+      if (cfg.accept != null) control.setAttribute('accept', String(cfg.accept));
+      if (cfg.capture !== undefined && cfg.capture !== false) {
+        control.setAttribute('capture', cfg.capture === true ? 'environment' : String(cfg.capture));
+      }
+      if (cfg.multiple) {
+        control.multiple = true;
+        control.setAttribute('multiple', '');
+      }
+
+      if (cfg.htmlType === 'checkbox') {
+        control.checked = Boolean(cfg.value);
+      } else if (cfg.htmlType !== 'file' && cfg.value !== undefined) {
+        control.value = String(cfg.value);
+      }
+    }
+
+    control.className = 'port-input';
+    control.setAttribute('part', 'port-input');
+    control.dataset.portInput = String(portData.id ?? '');
+    control.dataset.inputKind = cfg.kind;
+    control.setAttribute('aria-label', labelText);
+
+    if (cfg.readonly) {
+      control.readOnly = true;
+      control.setAttribute('readonly', '');
+    }
+
+    if (cfg.disabled) {
+      control.disabled = true;
+      control.dataset.configDisabled = 'true';
+      control.setAttribute('aria-disabled', 'true');
+    }
+
+    if (cfg.attributes && typeof cfg.attributes === 'object') {
+      for (const [attr, val] of Object.entries(cfg.attributes)) {
+        if (val !== undefined && val !== null && val !== false) {
+          control.setAttribute(attr, val === true ? '' : String(val));
+        }
+      }
+    }
+
+    // Keep initial synced value on portData
+    if (cfg.htmlType !== 'file' && cfg.value !== undefined) {
+      portData.value = cfg.htmlType === 'checkbox' ? Boolean(cfg.value) : cfg.value;
+    }
+
+    // Isolate pointer/key events from canvas pan, node drag, and keyboard shortcuts
+    const stopEvent = (e) => e.stopPropagation();
+    control.addEventListener('pointerdown', stopEvent);
+    control.addEventListener('mousedown', stopEvent);
+    control.addEventListener('click', stopEvent);
+    control.addEventListener('keydown', stopEvent);
+
+    const handleValueChange = () => {
+      let nextValue;
+      let files;
+      if (cfg.htmlType === 'checkbox') {
+        nextValue = Boolean(control.checked);
+      } else if (cfg.htmlType === 'number' || cfg.htmlType === 'range') {
+        nextValue = control.value === '' ? '' : Number(control.value);
+      } else if (cfg.htmlType === 'file') {
+        files = Array.from(control.files || []);
+        nextValue = files.map((f) => ({
+          name: f.name,
+          size: f.size,
+          type: f.type,
+          lastModified: f.lastModified
+        }));
+      } else {
+        nextValue = control.value;
+      }
+
+      portData.value = nextValue;
+
+      this.dispatchEvent(
+        new CustomEvent('port-input-change', {
+          detail: {
+            nodeId,
+            portId: String(portData.id ?? ''),
+            value: nextValue,
+            inputType: cfg.kind,
+            files,
+            element: control
+          }
+        })
+      );
+    };
+
+    const eventName =
+      cfg.elementTag === 'select' || cfg.htmlType === 'checkbox' || cfg.htmlType === 'file'
+        ? 'change'
+        : 'input';
+    control.addEventListener(eventName, handleValueChange);
+
+    return control;
+  }
+
+  _createPortRow(portData, direction, nodeId = '') {
     const row = document.createElement('div');
     row.className = 'port-row';
+    row.setAttribute('part', 'port-row');
+    row.dataset.rowPortId = String(portData.id ?? '');
 
     const portEl = document.createElement('div');
     portEl.className = `port ${direction}`;
+    portEl.setAttribute('part', `port ${direction}-port`);
     portEl.dataset.portId = String(portData.id ?? '');
     portEl.dataset.portType = String(portData.type ?? 'any');
     const labelText = String(portData.label ?? portData.id ?? '');
@@ -1388,11 +1715,17 @@ class GraphEditor extends BaseHTMLElement {
 
     const labelEl = document.createElement('span');
     labelEl.className = 'port-label';
+    labelEl.setAttribute('part', 'port-label');
     labelEl.textContent = labelText;
 
     if (direction === 'input') {
       row.appendChild(portEl);
       row.appendChild(labelEl);
+      const inputControl = this._createPortInputControl(nodeId, portData, labelText);
+      if (inputControl) {
+        row.classList.add('has-input');
+        row.appendChild(inputControl);
+      }
     } else {
       row.appendChild(labelEl);
       row.appendChild(portEl);
@@ -1658,8 +1991,8 @@ class GraphEditor extends BaseHTMLElement {
       return null;
     }
 
-    const sourcePort = sourceNode.element.querySelector(`[data-port-id="${sourcePortId}"]`);
-    const targetPort = targetNode.element.querySelector(`[data-port-id="${targetPortId}"]`);
+    const sourcePort = sourceNode.element.querySelector(`.port[data-port-id="${sourcePortId}"]`);
+    const targetPort = targetNode.element.querySelector(`.port[data-port-id="${targetPortId}"]`);
     if (!sourcePort || !targetPort) {
       console.warn('Cannot add edge: source or target port not found');
       return null;
@@ -1709,6 +2042,7 @@ class GraphEditor extends BaseHTMLElement {
 
     this.edgesLayer.appendChild(path);
     this.updateEdgePath(edgeData);
+    this._syncPortConnectionState(targetNodeId, targetPortId);
 
     path.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -1729,8 +2063,8 @@ class GraphEditor extends BaseHTMLElement {
     const targetNode = this.nodes.get(edgeData.targetNode);
     if (!sourceNode || !targetNode) return;
 
-    const sourcePort = sourceNode.element.querySelector(`[data-port-id="${edgeData.sourcePort}"]`);
-    const targetPort = targetNode.element.querySelector(`[data-port-id="${edgeData.targetPort}"]`);
+    const sourcePort = sourceNode.element.querySelector(`.port[data-port-id="${edgeData.sourcePort}"]`);
+    const targetPort = targetNode.element.querySelector(`.port[data-port-id="${edgeData.targetPort}"]`);
     if (!sourcePort || !targetPort) return;
 
     const startPos = this.getPortPosition(sourcePort);
@@ -1792,6 +2126,7 @@ class GraphEditor extends BaseHTMLElement {
     this.edges.delete(edgeId);
     this._nodeEdges.get(edge.sourceNode)?.delete(edgeId);
     this._nodeEdges.get(edge.targetNode)?.delete(edgeId);
+    this._syncPortConnectionState(edge.targetNode, edge.targetPort);
 
     this.dispatchEvent(
       new CustomEvent('edge-removed', {
@@ -1914,6 +2249,117 @@ class GraphEditor extends BaseHTMLElement {
     if ('nodeLayout' in config && config.nodeLayout !== oldConfig.nodeLayout) {
       this._syncHostAttributes();
       this.updateAllEdges();
+    }
+
+    // Port input disabling toggle
+    if (
+      'disableConnectedPortInputs' in config &&
+      config.disableConnectedPortInputs !== oldConfig.disableConnectedPortInputs
+    ) {
+      this._syncAllPortConnectionStates();
+    }
+  }
+
+  /**
+   * Check whether a node's input port has at least one incoming connection.
+   * @param {string} nodeId
+   * @param {string} portId
+   * @returns {boolean}
+   */
+  isPortConnected(nodeId, portId) {
+    const edgeIds = this._nodeEdges.get(nodeId);
+    if (!edgeIds) return false;
+    for (const edgeId of edgeIds) {
+      const edge = this.edges.get(edgeId);
+      if (edge && edge.targetNode === nodeId && edge.targetPort === portId) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  _syncPortConnectionState(nodeId, portId) {
+    const node = this.nodes.get(nodeId);
+    if (!node) return;
+
+    const connected = this.isPortConnected(nodeId, portId);
+    const portEl = node.element.querySelector(`.port.input[data-port-id="${portId}"]`);
+    if (portEl) {
+      if (connected) {
+        portEl.classList.add('connected');
+        portEl.dataset.connected = 'true';
+      } else {
+        portEl.classList.remove('connected');
+        delete portEl.dataset.connected;
+      }
+
+      const row = portEl.closest('.port-row');
+      if (row) {
+        if (connected) {
+          row.classList.add('connected');
+          row.dataset.connected = 'true';
+        } else {
+          row.classList.remove('connected');
+          delete row.dataset.connected;
+        }
+      }
+    }
+
+    const control = node.element.querySelector(`[data-port-input="${portId}"]`);
+    if (control) {
+      const configDisabled = control.dataset.configDisabled === 'true';
+      const shouldDisable = configDisabled || (connected && this.config.disableConnectedPortInputs !== false);
+      control.disabled = shouldDisable;
+      if (shouldDisable) {
+        control.setAttribute('aria-disabled', 'true');
+      } else {
+        control.removeAttribute('aria-disabled');
+      }
+    }
+  }
+
+  _syncAllPortConnectionStates() {
+    this.nodes.forEach((node, nodeId) => {
+      for (const input of node.data.inputs || []) {
+        this._syncPortConnectionState(nodeId, String(input.id ?? ''));
+      }
+    });
+  }
+
+  /**
+   * Get the current value stored on an input port.
+   * @param {string} nodeId
+   * @param {string} portId
+   * @returns {*}
+   */
+  getPortValue(nodeId, portId) {
+    const node = this.nodes.get(nodeId);
+    if (!node) return undefined;
+    const port = (node.data.inputs || []).find((p) => String(p.id) === String(portId));
+    return port ? port.value : undefined;
+  }
+
+  /**
+   * Programmatically set an input port's inline value and sync its control.
+   * @param {string} nodeId
+   * @param {string} portId
+   * @param {*} value
+   */
+  setPortValue(nodeId, portId, value) {
+    const node = this.nodes.get(nodeId);
+    if (!node) return;
+    const port = (node.data.inputs || []).find((p) => String(p.id) === String(portId));
+    if (port) {
+      port.value = value;
+    }
+
+    const control = node.element.querySelector(`[data-port-input="${portId}"]`);
+    if (control) {
+      if (control.type === 'checkbox') {
+        control.checked = Boolean(value);
+      } else if (control.type !== 'file') {
+        control.value = value == null ? '' : String(value);
+      }
     }
   }
 

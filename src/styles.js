@@ -282,7 +282,8 @@ export function getEditorStyles() {
         cursor: crosshair;
         flex-shrink: 0;
         transition: transform var(--transition-duration) var(--transition-timing),
-                    background-color var(--transition-duration) var(--transition-timing);
+                    background-color var(--transition-duration) var(--transition-timing),
+                    box-shadow var(--transition-duration) var(--transition-timing);
         position: relative;
         z-index: 10;
       }
@@ -301,12 +302,102 @@ export function getEditorStyles() {
         transform: scale(var(--port-hover-scale));
       }
 
+      .port.connected {
+        box-shadow: 0 0 0 2px var(--node-bg), 0 0 0 3.5px var(--accent-soft);
+      }
+
+      /* Inline Port Inputs */
+      .port-input {
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        color: var(--node-text);
+        background: var(--background-color);
+        border: 1px solid var(--node-border);
+        border-radius: 6px;
+        padding: 0.22rem 0.45rem;
+        min-width: 96px;
+        max-width: 150px;
+        outline: none;
+        transition: border-color var(--transition-duration) var(--transition-timing),
+                    opacity var(--transition-duration) var(--transition-timing);
+      }
+
+      .port-input:focus {
+        border-color: var(--accent);
+      }
+
+      .port-input[type="checkbox"] {
+        min-width: 0;
+        width: 14px;
+        height: 14px;
+        padding: 0;
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+
+      .port-input[type="color"] {
+        min-width: 34px;
+        width: 34px;
+        height: 22px;
+        padding: 1px;
+        cursor: pointer;
+      }
+
+      .port-input[type="range"] {
+        min-width: 90px;
+        padding: 0;
+        border: none;
+        background: transparent;
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+
+      .port-input[type="file"] {
+        max-width: 205px;
+        padding: 0.16rem 0.35rem;
+        font-size: 0.65rem;
+        cursor: pointer;
+      }
+
+      .port-input[type="file"]::file-selector-button {
+        font-family: var(--font-mono);
+        font-size: 0.65rem;
+        font-weight: 500;
+        color: #ffffff;
+        background: var(--accent);
+        border: none;
+        border-radius: 4px;
+        padding: 0.15rem 0.4rem;
+        margin-right: 0.35rem;
+        cursor: pointer;
+      }
+
+      textarea.port-input {
+        min-width: 130px;
+        resize: vertical;
+        line-height: 1.35;
+      }
+
+      .port-row.connected .port-input,
+      .port-input:disabled {
+        opacity: 0.42;
+        cursor: not-allowed;
+        border-style: dashed;
+      }
+
+      .port-row.connected .port-input[type="file"]::file-selector-button {
+        background: var(--node-text-muted);
+        cursor: not-allowed;
+      }
+
       /* Display Column (Middle) */
       .display-column {
         flex: 1;
         display: flex;
         flex-direction: column;
-        min-width: 84px;
+        min-width: 24px;
         overflow: hidden;
         align-self: stretch;
       }
