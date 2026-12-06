@@ -101,6 +101,7 @@ export function getEditorStyles() {
         height: 100%;
         position: relative;
         overflow: hidden;
+        touch-action: none;
       }
 
       .grid-canvas {

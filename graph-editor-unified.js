@@ -110,6 +110,7 @@
           height: 100%;
           position: relative;
           overflow: hidden;
+          touch-action: none;
         }
 
         .grid-canvas {
@@ -560,6 +561,9 @@
       // Interaction state (component-level, zero per-node document listeners)
       this._panState = null;
       this._dragState = null;
+      /** @type {Map<number, {clientX: number, clientY: number, pointerType: string}>} */
+      this._activePointers = new Map();
+      this._pinchState = null;
       this._initialized = false;
       this._resizeObserver = null;
 
@@ -617,6 +621,8 @@
       }
       this._panState = null;
       this._dragState = null;
+      this._pinchState = null;
+      this._activePointers.clear();
       if (this.currentEdge) {
         this.currentEdge.element?.remove();
         this.currentEdge = null;
@@ -634,6 +640,7 @@
       if (typeof document !== 'undefined') {
         document.addEventListener('pointermove', this._onDocumentPointerMove);
         document.addEventListener('pointerup', this._onDocumentPointerUp);
+        document.addEventListener('pointercancel', this._onDocumentPointerUp);
       }
       if (typeof this.addEventListener === 'function') {
         this.addEventListener('keydown', this._onKeyDown);
@@ -644,6 +651,7 @@
       if (typeof document !== 'undefined') {
         document.removeEventListener('pointermove', this._onDocumentPointerMove);
         document.removeEventListener('pointerup', this._onDocumentPointerUp);
+        document.removeEventListener('pointercancel', this._onDocumentPointerUp);
       }
       if (typeof this.removeEventListener === 'function') {
         this.removeEventListener('keydown', this._onKeyDown);
@@ -767,6 +775,28 @@
     setupEventListeners() {
       if (!this.canvas) return;
 
+      const canvasContainer = this.shadowRoot.querySelector('.canvas-container');
+
+      // Track all active pointers in capture phase so two-finger pinch works even if a finger lands on a node/port
+      if (canvasContainer) {
+        canvasContainer.addEventListener(
+          'pointerdown',
+          (e) => {
+            const pointerId = e.pointerId ?? 0;
+            this._activePointers.set(pointerId, {
+              clientX: e.clientX,
+              clientY: e.clientY,
+              pointerType: e.pointerType || 'mouse'
+            });
+
+            if (this._activePointers.size === 2) {
+              this._startPinchZoom();
+            }
+          },
+          { capture: true }
+        );
+      }
+
       this.canvas.addEventListener('pointerdown', (e) => {
         // Focus editor for focus-scoped keyboard shortcuts unless interacting with an input
         const tag = e.target?.tagName;
@@ -774,6 +804,10 @@
           if (typeof this.focus === 'function') {
             this.focus({ preventScroll: true });
           }
+        }
+
+        if (this._activePointers.size >= 2) {
+          return;
         }
 
         // Only start panning if clicking on empty canvas
@@ -787,16 +821,32 @@
         }
       });
 
-      const canvasContainer = this.shadowRoot.querySelector('.canvas-container');
       if (canvasContainer) {
         canvasContainer.addEventListener(
           'wheel',
           (e) => {
             e.preventDefault();
 
-            const delta = e.deltaY > 0 ? -this.config.zoomSpeed : this.config.zoomSpeed;
-            const newScale = this.scale * (1 + delta);
+            let deltaY = Number(e.deltaY) || 0;
+            if (deltaY === 0) return;
 
+            // Normalize line/page wheel modes to pixels
+            if (e.deltaMode === 1) deltaY *= 16;
+            else if (e.deltaMode === 2) deltaY *= 400;
+
+            const zoomSpeed = this.config.zoomSpeed || 0.1;
+            let factor;
+            if (e.ctrlKey) {
+              // Trackpad pinch-to-zoom (and Ctrl+Wheel) sends smaller continuous deltaY with ctrlKey=true
+              const clamped = Math.max(-100, Math.min(100, deltaY));
+              factor = Math.exp(-clamped * zoomSpeed * 0.08);
+            } else {
+              // Standard mouse wheel or two-finger touchpad scroll
+              const clamped = Math.max(-300, Math.min(300, deltaY));
+              factor = Math.exp((-clamped / 100) * zoomSpeed);
+            }
+
+            const newScale = this.scale * factor;
             if (this.config.zoomToMouse) {
               this.zoomToPoint(newScale, e.clientX, e.clientY);
             } else {
@@ -805,10 +855,113 @@
           },
           { passive: false }
         );
+
+        // Safari macOS trackpad / iOS touch gesture events
+        let gestureStartScale = 1;
+        canvasContainer.addEventListener(
+          'gesturestart',
+          (e) => {
+            e.preventDefault();
+            gestureStartScale = this.scale;
+          },
+          { passive: false }
+        );
+        canvasContainer.addEventListener(
+          'gesturechange',
+          (e) => {
+            e.preventDefault();
+            const targetScale = gestureStartScale * (Number(e.scale) || 1);
+            if (this.config.zoomToMouse && Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
+              this.zoomToPoint(targetScale, e.clientX, e.clientY);
+            } else {
+              this.setZoom(targetScale);
+            }
+          },
+          { passive: false }
+        );
+        canvasContainer.addEventListener(
+          'gestureend',
+          (e) => {
+            e.preventDefault();
+          },
+          { passive: false }
+        );
       }
     }
 
+    _startPinchZoom() {
+      const pointers = Array.from(this._activePointers.values());
+      if (pointers.length < 2) return;
+
+      // Cancel any single-pointer interaction
+      this._panState = null;
+      this._dragState = null;
+      this.canvas?.classList.remove('dragging');
+      if (this.currentEdge) {
+        this.currentEdge.element?.remove();
+        this.currentEdge = null;
+        this.shadowRoot?.querySelectorAll('.port.hover').forEach((p) => p.classList.remove('hover'));
+      }
+
+      const [p1, p2] = pointers;
+      const distance = Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY);
+      if (distance <= 0) return;
+
+      const rect = this.getBoundingClientRect();
+      const midX = (p1.clientX + p2.clientX) / 2 - rect.left;
+      const midY = (p1.clientY + p2.clientY) / 2 - rect.top;
+
+      this._pinchState = {
+        initialDistance: distance,
+        initialScale: this.scale,
+        anchorCanvasX: (midX - this.canvasOffset.x) / this.scale,
+        anchorCanvasY: (midY - this.canvasOffset.y) / this.scale
+      };
+    }
+
+    _updatePinchZoom() {
+      if (!this._pinchState || this._activePointers.size < 2) return;
+
+      const [p1, p2] = Array.from(this._activePointers.values());
+      const distance = Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY);
+      if (distance <= 0) return;
+
+      const rawScale = this._pinchState.initialScale * (distance / this._pinchState.initialDistance);
+      const clampedScale = Math.max(this.config.minZoom, Math.min(this.config.maxZoom, rawScale));
+
+      const rect = this.getBoundingClientRect();
+      const midX = (p1.clientX + p2.clientX) / 2 - rect.left;
+      const midY = (p1.clientY + p2.clientY) / 2 - rect.top;
+
+      this.scale = clampedScale;
+      this.canvasOffset.x = midX - this._pinchState.anchorCanvasX * this.scale;
+      this.canvasOffset.y = midY - this._pinchState.anchorCanvasY * this.scale;
+
+      this.updateCanvasPosition();
+      if (this.config.showGrid) {
+        this.drawGrid();
+      }
+
+      this.dispatchEvent(new CustomEvent('zoom-changed', { detail: { scale: this.scale } }));
+    }
+
     _handleDocumentPointerMove(e) {
+      const pointerId = e.pointerId ?? 0;
+      if (this._activePointers.has(pointerId)) {
+        const prev = this._activePointers.get(pointerId);
+        this._activePointers.set(pointerId, {
+          clientX: e.clientX,
+          clientY: e.clientY,
+          pointerType: e.pointerType || prev.pointerType
+        });
+      }
+
+      // 0. Active two-finger pinch zoom (mobile/touchscreen)
+      if (this._pinchState && this._activePointers.size >= 2) {
+        this._updatePinchZoom();
+        return;
+      }
+
       // 1. Active node drag
       if (this._dragState) {
         const dx = (e.clientX - this._dragState.startX) / this.scale;
@@ -840,6 +993,16 @@
     }
 
     _handleDocumentPointerUp(e) {
+      const pointerId = e.pointerId ?? 0;
+      this._activePointers.delete(pointerId);
+
+      if (this._pinchState) {
+        if (this._activePointers.size < 2) {
+          this._pinchState = null;
+        }
+        return;
+      }
+
       if (this._dragState) {
         const primaryNode = this._dragState.primaryNode;
         this._dragState = null;

@@ -217,6 +217,13 @@ function createMockDOM() {
     createElementNS: (_ns, tag) => new MockElement(tag),
     addEventListener: (type, fn) => addListener(docListeners, type, fn),
     removeEventListener: (type, fn) => removeListener(docListeners, type, fn),
+    dispatchEvent: (evt) => {
+      const set = docListeners.get(evt.type);
+      if (set) {
+        for (const fn of set) fn(evt);
+      }
+      return true;
+    },
     _listenerCount: (type) => docListeners.get(type)?.size || 0
   };
 
@@ -350,10 +357,104 @@ test('GraphEditor lifecycle, zero per-node document listener leaks, CRUD, and co
   editor.removeNode('n-0');
   assert.equal(editor.getEdges().length, 0);
 
-  // disconnectedCallback cleans up all document listeners
+  // disconnectedCallback cleans up all document listeners including pointercancel
   editor.disconnectedCallback();
   assert.equal(mockDocument._listenerCount('pointermove'), 0);
   assert.equal(mockDocument._listenerCount('pointerup'), 0);
+  assert.equal(mockDocument._listenerCount('pointercancel'), 0);
+});
+
+test('Mobile two-finger pinch zoom and touchpad wheel zoom', async () => {
+  const { MockHTMLElement, mockDocument } = createMockDOM();
+  globalThis.HTMLElement = MockHTMLElement;
+  globalThis.document = mockDocument;
+  globalThis.CustomEvent = class CustomEvent {
+    constructor(type, opts = {}) {
+      this.type = type;
+      this.detail = opts.detail;
+    }
+  };
+
+  const { GraphEditor } = await import(`../src/graph-editor.js?zoom=${Date.now()}`);
+  const editor = new GraphEditor();
+  editor.connectedCallback();
+  editor.centerView();
+
+  const canvasContainer = editor.shadowRoot.querySelector('.canvas-container');
+
+  // 1. Mobile two-finger pinch zoom: fingers start 100px apart around (50, 50), expand to 200px apart -> scale 2.0
+  canvasContainer.dispatchEvent({
+    type: 'pointerdown',
+    pointerId: 1,
+    pointerType: 'touch',
+    clientX: 0,
+    clientY: 50
+  });
+  canvasContainer.dispatchEvent({
+    type: 'pointerdown',
+    pointerId: 2,
+    pointerType: 'touch',
+    clientX: 100,
+    clientY: 50
+  });
+  assert.ok(editor._pinchState, 'pinch state should activate with 2 touch pointers');
+
+  mockDocument.dispatchEvent({
+    type: 'pointermove',
+    pointerId: 1,
+    pointerType: 'touch',
+    clientX: -50,
+    clientY: 50
+  });
+  mockDocument.dispatchEvent({
+    type: 'pointermove',
+    pointerId: 2,
+    pointerType: 'touch',
+    clientX: 150,
+    clientY: 50
+  });
+
+  assert.ok(Math.abs(editor.scale - 2) < 1e-6, `expected scale ~2, got ${editor.scale}`);
+  // Anchor midpoint (50, 50) at scale=1 -> canvas (50, 50); at scale=2 -> offset = 50 - 50*2 = -50
+  assert.ok(Math.abs(editor.canvasOffset.x - -50) < 1e-6);
+  assert.ok(Math.abs(editor.canvasOffset.y - -50) < 1e-6);
+
+  // Lifting one finger ends pinch cleanly
+  mockDocument.dispatchEvent({ type: 'pointerup', pointerId: 2 });
+  assert.equal(editor._pinchState, null);
+  mockDocument.dispatchEvent({ type: 'pointercancel', pointerId: 1 });
+  assert.equal(editor._activePointers.size, 0);
+
+  // 2. Touchpad pinch-to-zoom (wheel with ctrlKey: true and small fractional deltaY)
+  editor.centerView();
+  let wheelPrevented = false;
+  canvasContainer.dispatchEvent({
+    type: 'wheel',
+    ctrlKey: true,
+    deltaMode: 0,
+    deltaY: -10,
+    clientX: 60,
+    clientY: 30,
+    preventDefault() {
+      wheelPrevented = true;
+    }
+  });
+  assert.equal(wheelPrevented, true);
+  assert.ok(editor.scale > 1 && editor.scale < 1.15, `expected smooth touchpad zoom-in, got ${editor.scale}`);
+
+  const scaleAfterIn = editor.scale;
+  canvasContainer.dispatchEvent({
+    type: 'wheel',
+    ctrlKey: true,
+    deltaMode: 0,
+    deltaY: 10,
+    clientX: 60,
+    clientY: 30,
+    preventDefault() {}
+  });
+  assert.ok(editor.scale < scaleAfterIn, 'positive ctrlKey deltaY should zoom out smoothly');
+
+  editor.disconnectedCallback();
 });
 
 test('All local asset and ESM import paths in demos/*.html resolve to existing files', () => {
