@@ -93,10 +93,24 @@ function createMockDOM() {
       this.attributes.delete(k);
     }
 
+    get firstChild() {
+      return this.children[0] || null;
+    }
+
     appendChild(child) {
       child.parentNode = this;
       this.children.push(child);
       return child;
+    }
+    insertBefore(newNode, refNode) {
+      newNode.parentNode = this;
+      const idx = refNode ? this.children.indexOf(refNode) : -1;
+      if (idx >= 0) {
+        this.children.splice(idx, 0, newNode);
+      } else {
+        this.children.unshift(newNode);
+      }
+      return newNode;
     }
     remove() {
       if (this.parentNode) {
@@ -139,6 +153,12 @@ function createMockDOM() {
 
     matches(selector) {
       let rest = selector.trim();
+      if (rest.startsWith('#')) {
+        return this.id === rest.slice(1);
+      }
+      if (/^[a-z]+$/i.test(rest)) {
+        return this.tagName.toLowerCase() === rest.toLowerCase();
+      }
       const attrMatches = [...rest.matchAll(/\[([^=\]]+)=["']([^"']*)["']\]/g)];
       rest = rest.replace(/\[[^\]]+\]/g, '');
 
@@ -582,6 +602,83 @@ test('Configurable input ports (text, number, file, media capture) and connectio
   editor.setPortValue('target-node', 'num', 99);
   assert.equal(editor.getPortValue('target-node', 'num'), 99);
   assert.equal(numInput.value, '99');
+
+  editor.disconnectedCallback();
+});
+
+test('Output port label/socket order and edge layer stacking above nodes', async () => {
+  const { getEditorStyles } = await import('../src/styles.js');
+  const css = getEditorStyles();
+
+  // .outputs .port-row must use flex-direction: row (not row-reverse) since label is appended before port socket
+  const outputsRowBlock = css.match(/\.outputs\s+\.port-row\s*\{[^}]*\}/);
+  assert.ok(outputsRowBlock, '.outputs .port-row CSS rule should exist');
+  assert.match(outputsRowBlock[0], /flex-direction:\s*row\s*;/);
+  assert.doesNotMatch(outputsRowBlock[0], /row-reverse/);
+
+  // .edges-layer must stack above .nodes-layer
+  const edgesLayerBlock = css.match(/\.edges-layer\s*\{[^}]*\}/);
+  const nodesLayerBlock = css.match(/\.nodes-layer\s*\{[^}]*\}/);
+  assert.ok(edgesLayerBlock && nodesLayerBlock);
+  const edgesZ = Number(edgesLayerBlock[0].match(/z-index:\s*(\d+)/)?.[1] ?? 0);
+  const nodesZ = Number(nodesLayerBlock[0].match(/z-index:\s*(\d+)/)?.[1] ?? 0);
+  assert.ok(edgesZ > nodesZ, `expected .edges-layer z-index (${edgesZ}) > .nodes-layer z-index (${nodesZ})`);
+
+  // Verify output port DOM order: [label, port]
+  const { MockHTMLElement, mockDocument } = createMockDOM();
+  globalThis.HTMLElement = MockHTMLElement;
+  globalThis.document = mockDocument;
+  globalThis.CustomEvent = class CustomEvent {
+    constructor(type, opts = {}) {
+      this.type = type;
+      this.detail = opts.detail;
+    }
+  };
+
+  const { GraphEditor } = await import(`../src/graph-editor.js?layout=${Date.now()}`);
+  const editor = new GraphEditor();
+  editor.connectedCallback();
+
+  const node = editor.addNode({
+    id: 'out-test',
+    title: 'Out',
+    inputs: [{ id: 'in', label: 'In' }],
+    outputs: [{ id: 'out', label: 'Out' }]
+  });
+
+  const inRow = node.querySelector('[data-row-port-id="in"]');
+  assert.equal(inRow.children[0].classList.contains('port'), true);
+  assert.equal(inRow.children[1].classList.contains('port-label'), true);
+
+  const outRow = node.querySelector('[data-row-port-id="out"]');
+  assert.equal(outRow.children[0].classList.contains('port-label'), true);
+  assert.equal(outRow.children[1].classList.contains('port'), true);
+
+  // Matching port colors set --edge-stroke to exact port color
+  const nA = editor.addNode({
+    id: 'nA',
+    color: '#0C71E4',
+    outputs: [{ id: 'o', label: 'O' }]
+  });
+  const nB = editor.addNode({
+    id: 'nB',
+    color: '#0C71E4',
+    inputs: [{ id: 'i', label: 'I' }]
+  });
+  const eSame = editor.addEdge('nA', 'nB', 'o', 'i');
+  assert.equal(eSame.element.style['--edge-stroke'], '#0C71E4');
+
+  // Distinct port colors create a linearGradient matching both ports and clean it up on removeEdge
+  const nC = editor.addNode({
+    id: 'nC',
+    color: '#5AA9FF',
+    inputs: [{ id: 'i', label: 'I' }]
+  });
+  const eDiff = editor.addEdge('nA', 'nC', 'o', 'i');
+  assert.equal(eDiff.element.style['--edge-stroke'], `url(#edge-grad-${eDiff.id})`);
+  assert.ok(editor.edgesLayer.querySelector(`#edge-grad-${eDiff.id}`));
+  editor.removeEdge(eDiff.id);
+  assert.equal(editor.edgesLayer.querySelector(`#edge-grad-${eDiff.id}`), null);
 
   editor.disconnectedCallback();
 });

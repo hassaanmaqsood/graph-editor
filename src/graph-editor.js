@@ -50,6 +50,7 @@ export class GraphEditor extends BaseHTMLElement {
     this._pinchState = null;
     this._initialized = false;
     this._resizeObserver = null;
+    this._nodeResizeObserver = null;
 
     // Bound document/host handlers for clean teardown in disconnectedCallback
     this._onDocumentPointerMove = this._handleDocumentPointerMove.bind(this);
@@ -96,6 +97,14 @@ export class GraphEditor extends BaseHTMLElement {
       this.drawGrid();
     }
 
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (this.isConnected !== false) {
+          this.updateAllEdges();
+        }
+      });
+    }
+
     this.dispatchEvent(new CustomEvent('editor-ready', { detail: this }));
   }
 
@@ -104,6 +113,10 @@ export class GraphEditor extends BaseHTMLElement {
     if (this._resizeObserver) {
       this._resizeObserver.disconnect();
       this._resizeObserver = null;
+    }
+    if (this._nodeResizeObserver) {
+      this._nodeResizeObserver.disconnect();
+      this._nodeResizeObserver = null;
     }
     this._panState = null;
     this._dragState = null;
@@ -155,6 +168,18 @@ export class GraphEditor extends BaseHTMLElement {
       }
     });
     this._resizeObserver.observe(this);
+
+    if (this._nodeResizeObserver) {
+      this._nodeResizeObserver.disconnect();
+    }
+    this._nodeResizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.target?.classList?.contains('node')) {
+          this.updateConnectedEdges(entry.target);
+        }
+      }
+    });
+    this.nodes.forEach((nodeObj) => this._nodeResizeObserver.observe(nodeObj.element));
   }
 
   /**
@@ -188,8 +213,8 @@ export class GraphEditor extends BaseHTMLElement {
         <div class="canvas-container">
           <canvas class="grid-canvas"></canvas>
           <div class="canvas" part="canvas">
-            <svg class="edges-layer" part="edges-layer"></svg>
             <div class="nodes-layer" part="nodes-layer"></div>
+            <svg class="edges-layer" part="edges-layer"></svg>
           </div>
         </div>
         <slot name="toolbar"></slot>
@@ -281,6 +306,26 @@ export class GraphEditor extends BaseHTMLElement {
         },
         { capture: true }
       );
+    }
+
+    if (this.edgesLayer) {
+      this.edgesLayer.addEventListener('pointerdown', (e) => {
+        if (!e.target?.classList?.contains('edge')) return;
+        if (typeof this.shadowRoot?.elementsFromPoint !== 'function') return;
+
+        const stack = this.shadowRoot.elementsFromPoint(e.clientX, e.clientY);
+        const port = stack.find((el) => el.classList?.contains('port'));
+        if (!port) return;
+
+        const node = port.closest('.node');
+        if (!node) return;
+
+        e.stopPropagation();
+        e.preventDefault();
+        const portId = port.dataset.portId;
+        const portType = port.classList.contains('output') ? 'output' : 'input';
+        this.startEdgeCreation(node, port, portId, portType, this.getPortPosition(port));
+      });
     }
 
     this.canvas.addEventListener('pointerdown', (e) => {
@@ -792,6 +837,7 @@ export class GraphEditor extends BaseHTMLElement {
     }
 
     this.nodesLayer.appendChild(nodeElement);
+    this._nodeResizeObserver?.observe(nodeElement);
 
     this.dispatchEvent(
       new CustomEvent('node-added', {
@@ -1105,6 +1151,9 @@ export class GraphEditor extends BaseHTMLElement {
     portEl.setAttribute('part', `port ${direction}-port`);
     portEl.dataset.portId = String(portData.id ?? '');
     portEl.dataset.portType = String(portData.type ?? 'any');
+    if (portData.color) {
+      portEl.style.setProperty('--port-color', portData.color);
+    }
     const labelText = String(portData.label ?? portData.id ?? '');
     portEl.title = `${labelText} (${portEl.dataset.portType})`;
 
@@ -1212,11 +1261,11 @@ export class GraphEditor extends BaseHTMLElement {
 
   getPortPosition(port) {
     const portRect = port.getBoundingClientRect();
-    const editorRect = this.getBoundingClientRect();
+    const originRect = this.canvas?.getBoundingClientRect?.() || this.getBoundingClientRect();
 
     return {
-      x: (portRect.left + portRect.width / 2 - editorRect.left - this.canvasOffset.x) / this.scale,
-      y: (portRect.top + portRect.height / 2 - editorRect.top - this.canvasOffset.y) / this.scale
+      x: (portRect.left + portRect.width / 2 - originRect.left - this.canvasOffset.x) / this.scale,
+      y: (portRect.top + portRect.height / 2 - originRect.top - this.canvasOffset.y) / this.scale
     };
   }
 
@@ -1231,6 +1280,7 @@ export class GraphEditor extends BaseHTMLElement {
       this.selectedElement = null;
     }
 
+    this._nodeResizeObserver?.unobserve(nodeObj.element);
     nodeObj.element.remove();
     this.nodes.delete(nodeId);
     this._nodeEdges.delete(nodeId);
@@ -1422,6 +1472,7 @@ export class GraphEditor extends BaseHTMLElement {
     path.dataset.edgeId = edgeId;
 
     const edgeData = {
+      id: edgeId,
       sourceNode: sourceNodeId,
       targetNode: targetNodeId,
       sourcePort: sourcePortId,
@@ -1453,6 +1504,77 @@ export class GraphEditor extends BaseHTMLElement {
     return edgeData;
   }
 
+  _getPortColor(nodeObj, portId, portEl, direction) {
+    const list = direction === 'output' ? nodeObj?.data?.outputs : nodeObj?.data?.inputs;
+    const portData = Array.isArray(list) ? list.find((p) => String(p.id) === String(portId)) : null;
+    if (portData?.color) return String(portData.color);
+    if (nodeObj?.data?.color) return String(nodeObj.data.color);
+    if (portEl && typeof getComputedStyle === 'function') {
+      const val = getComputedStyle(portEl).getPropertyValue('--port-color').trim();
+      if (val) return val;
+    }
+    return null;
+  }
+
+  _ensureEdgesDefs() {
+    if (!this.edgesLayer) return null;
+    let defs = this.edgesLayer.querySelector('defs');
+    if (!defs && typeof document !== 'undefined' && typeof document.createElementNS === 'function') {
+      defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+      this.edgesLayer.insertBefore(defs, this.edgesLayer.firstChild);
+    }
+    return defs;
+  }
+
+  _removeEdgeGradient(edgeId) {
+    if (!edgeId || !this.edgesLayer) return;
+    const grad = this.edgesLayer.querySelector(`#edge-grad-${edgeId}`);
+    if (grad) grad.remove();
+  }
+
+  _syncEdgeColor(edgeData, sourceNode, targetNode, sourcePort, targetPort, startPos, endPos) {
+    const sourceColor = this._getPortColor(sourceNode, edgeData.sourcePort, sourcePort, 'output');
+    const targetColor = this._getPortColor(targetNode, edgeData.targetPort, targetPort, 'input');
+    const edgeId = edgeData.id || edgeData.element?.dataset?.edgeId;
+
+    if (sourceColor && targetColor && sourceColor !== targetColor && edgeId) {
+      const defs = this._ensureEdgesDefs();
+      if (defs) {
+        const gradId = `edge-grad-${edgeId}`;
+        let grad = defs.querySelector(`#${gradId}`);
+        if (!grad) {
+          grad = document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient');
+          grad.id = gradId;
+          grad.setAttribute('gradientUnits', 'userSpaceOnUse');
+          const stop1 = document.createElementNS('http://www.w3.org/2000/svg', 'stop');
+          stop1.setAttribute('offset', '0%');
+          const stop2 = document.createElementNS('http://www.w3.org/2000/svg', 'stop');
+          stop2.setAttribute('offset', '100%');
+          grad.appendChild(stop1);
+          grad.appendChild(stop2);
+          defs.appendChild(grad);
+        }
+        grad.setAttribute('x1', String(startPos.x));
+        grad.setAttribute('y1', String(startPos.y));
+        grad.setAttribute('x2', String(endPos.x));
+        grad.setAttribute('y2', String(endPos.y));
+        const stops = grad.children;
+        if (stops[0]) stops[0].setAttribute('stop-color', sourceColor);
+        if (stops[1]) stops[1].setAttribute('stop-color', targetColor);
+        edgeData.element.style.setProperty('--edge-stroke', `url(#${gradId})`);
+        return;
+      }
+    }
+
+    this._removeEdgeGradient(edgeId);
+    const resolved = sourceColor || targetColor;
+    if (resolved) {
+      edgeData.element.style.setProperty('--edge-stroke', resolved);
+    } else if (typeof edgeData.element.style.removeProperty === 'function') {
+      edgeData.element.style.removeProperty('--edge-stroke');
+    }
+  }
+
   updateEdgePath(edgeData) {
     const sourceNode = this.nodes.get(edgeData.sourceNode);
     const targetNode = this.nodes.get(edgeData.targetNode);
@@ -1467,6 +1589,7 @@ export class GraphEditor extends BaseHTMLElement {
 
     const pathData = this.calculateEdgePath(startPos, endPos);
     edgeData.element.setAttribute('d', pathData);
+    this._syncEdgeColor(edgeData, sourceNode, targetNode, sourcePort, targetPort, startPos, endPos);
   }
 
   updateAllEdges() {
@@ -1517,6 +1640,7 @@ export class GraphEditor extends BaseHTMLElement {
       this.selectedElement = null;
     }
 
+    this._removeEdgeGradient(edgeId);
     edge.element.remove();
     this.edges.delete(edgeId);
     this._nodeEdges.get(edge.sourceNode)?.delete(edgeId);
@@ -1768,6 +1892,7 @@ export class GraphEditor extends BaseHTMLElement {
     styleElement.className = 'custom-stylesheet';
     styleElement.textContent = css;
     this.shadowRoot.appendChild(styleElement);
+    this.updateAllEdges();
   }
 
   loadStylesheetFromURL(url) {
@@ -1781,7 +1906,10 @@ export class GraphEditor extends BaseHTMLElement {
       link.className = 'custom-stylesheet';
       link.rel = 'stylesheet';
       link.href = url;
-      link.onload = () => resolve();
+      link.onload = () => {
+        this.updateAllEdges();
+        resolve();
+      };
       link.onerror = () => reject(new Error(`Failed to load stylesheet: ${url}`));
       this.shadowRoot.appendChild(link);
     });
@@ -1902,6 +2030,7 @@ export class GraphEditor extends BaseHTMLElement {
     if (display) {
       display.innerHTML = sanitized;
     }
+    this.updateConnectedEdges(node.element);
   }
 
   updateNodeTitle(nodeId, title) {
@@ -1915,6 +2044,7 @@ export class GraphEditor extends BaseHTMLElement {
     if (titleEl) {
       titleEl.textContent = nextTitle;
     }
+    this.updateConnectedEdges(node.element);
   }
 
   getNodeData(nodeId) {

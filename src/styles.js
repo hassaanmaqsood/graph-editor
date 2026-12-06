@@ -138,6 +138,7 @@ export function getEditorStyles() {
         pointer-events: none;
         overflow: visible;
         transform-origin: 0 0;
+        z-index: 2;
       }
 
       .edges-layer path {
@@ -153,6 +154,7 @@ export function getEditorStyles() {
         height: 100%;
         pointer-events: none;
         transform-origin: 0 0;
+        z-index: 1;
       }
 
       /* Node Styles - Single Unified Surface, Zero Nested Boxes */
@@ -247,7 +249,8 @@ export function getEditorStyles() {
       }
 
       .outputs .port-row {
-        flex-direction: row-reverse;
+        flex-direction: row;
+        justify-content: flex-end;
       }
 
       /* Port Labels */
@@ -300,10 +303,6 @@ export function getEditorStyles() {
       .port.hover {
         background-color: var(--edge-hover-color);
         transform: scale(var(--port-hover-scale));
-      }
-
-      .port.connected {
-        box-shadow: 0 0 0 2px var(--node-bg), 0 0 0 3.5px var(--accent-soft);
       }
 
       /* Inline Port Inputs */
@@ -484,8 +483,9 @@ export function getEditorStyles() {
       /* Edge styles */
       .edge {
         fill: none;
-        stroke: var(--edge-color);
+        stroke: var(--edge-stroke, var(--edge-color));
         stroke-width: var(--edge-width);
+        stroke-linecap: round;
         cursor: pointer;
         transition: stroke var(--transition-duration) var(--transition-timing);
       }
